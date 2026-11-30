@@ -275,7 +275,7 @@ class TrackerCard extends ConsumerWidget {
           const SizedBox(height: 14),
 
           // Actions Row
-          _buildActionControls(trackerState, notifier, context),
+          _buildActionControls(trackerState, notifier, context, ref),
         ],
       ),
     );
@@ -470,7 +470,7 @@ class TrackerCard extends ConsumerWidget {
     }
   }
 
-  Widget _buildActionControls(TrackerState state, TrackerNotifier notifier, BuildContext context) {
+  Widget _buildActionControls(TrackerState state, TrackerNotifier notifier, BuildContext context, WidgetRef ref) {
     final status = state.timerStatus;
 
     if (state.activeTab == TrackerTab.time) {
