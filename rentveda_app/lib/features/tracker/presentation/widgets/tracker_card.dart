@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../providers/tracker_provider.dart';
+import '../../../home/providers/home_provider.dart';
+import 'work_completed_sheet.dart';
 
 class TrackerCard extends ConsumerWidget {
   const TrackerCard({super.key});
@@ -15,6 +17,14 @@ class TrackerCard extends ConsumerWidget {
     final mins = ((seconds % 3600) ~/ 60);
     final secs = (seconds % 60);
     return '${hrs.toString().padLeft(2, '0')}:${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  void _onDoneSaved(BuildContext context, WidgetRef ref, Map<String, dynamic>? session, String msg) {
+    Fluttertoast.showToast(msg: msg);
+    if (context.mounted && session != null) {
+      final machines = ref.read(homeProvider).machines;
+      WorkCompletedSheet.show(context, session: session, machines: machines);
+    }
   }
 
   void _showHistoryModal(BuildContext context, WidgetRef ref) async {
@@ -496,9 +506,9 @@ class TrackerCard extends ConsumerWidget {
                 bgColor: AppColors.successBg,
                 textColor: AppColors.successDark,
                 borderColor: AppColors.successBorder,
-                onTap: () {
-                  notifier.doneTime();
-                  Fluttertoast.showToast(msg: tr('timeSavedSuccess'));
+                onTap: () async {
+                  final session = await notifier.doneTime();
+                  _onDoneSaved(context, ref, session, tr('timeSavedSuccess'));
                 },
               ),
             ),
@@ -528,9 +538,9 @@ class TrackerCard extends ConsumerWidget {
                 bgColor: AppColors.successBg,
                 textColor: AppColors.successDark,
                 borderColor: AppColors.successBorder,
-                onTap: () {
-                  notifier.doneTime();
-                  Fluttertoast.showToast(msg: tr('timeSavedSuccess'));
+                onTap: () async {
+                  final session = await notifier.doneTime();
+                  _onDoneSaved(context, ref, session, tr('timeSavedSuccess'));
                 },
               ),
             ),
@@ -565,9 +575,9 @@ class TrackerCard extends ConsumerWidget {
               bgColor: AppColors.successBg,
               textColor: AppColors.successDark,
               borderColor: AppColors.successBorder,
-              onTap: () {
-                notifier.doneCount();
-                Fluttertoast.showToast(msg: tr('countSavedSuccess'));
+              onTap: () async {
+                final session = await notifier.doneCount();
+                _onDoneSaved(context, ref, session, tr('countSavedSuccess'));
               },
             ),
           ),
@@ -610,10 +620,10 @@ class TrackerCard extends ConsumerWidget {
                 bgColor: AppColors.successBg,
                 textColor: AppColors.successDark,
                 borderColor: AppColors.successBorder,
-                onTap: () {
+                onTap: () async {
                   final finalKm = state.distance.toStringAsFixed(2);
-                  notifier.doneDistance();
-                  Fluttertoast.showToast(msg: tr('kmSavedSuccess', namedArgs: {'km': finalKm}));
+                  final session = await notifier.doneDistance();
+                  _onDoneSaved(context, ref, session, tr('kmSavedSuccess', namedArgs: {'km': finalKm}));
                 },
               ),
             ),
@@ -643,10 +653,10 @@ class TrackerCard extends ConsumerWidget {
                 bgColor: AppColors.successBg,
                 textColor: AppColors.successDark,
                 borderColor: AppColors.successBorder,
-                onTap: () {
+                onTap: () async {
                   final finalKm = state.distance.toStringAsFixed(2);
-                  notifier.doneDistance();
-                  Fluttertoast.showToast(msg: tr('kmSavedSuccess', namedArgs: {'km': finalKm}));
+                  final session = await notifier.doneDistance();
+                  _onDoneSaved(context, ref, session, tr('kmSavedSuccess', namedArgs: {'km': finalKm}));
                 },
               ),
             ),
