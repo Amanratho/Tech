@@ -318,7 +318,7 @@ exports.getPendingReminders = async (req, res) => {
     const reminders = await Rental.find({
       uid,
       reminderStatus: "PENDING",
-      pendingAmount: { $gt: 0 },
+      pendingAmount: { $gte: 1 },
       reminderDate: { $ne: null }
     }).sort({ reminderDate: 1 });
 
