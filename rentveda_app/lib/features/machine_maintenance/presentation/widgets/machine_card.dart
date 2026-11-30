@@ -17,6 +17,20 @@ class MachineCard extends StatefulWidget {
 class _MachineCardState extends State<MachineCard> {
   bool _showDetails = false;
 
+  String _formatAmount(double amount) {
+    if (amount.abs() >= 1000000000) {
+      return NumberFormat.compact().format(amount);
+    } else if (amount.abs() >= 10000000) {
+      return '${(amount / 10000000).toStringAsFixed(2)} Cr';
+    } else if (amount.abs() >= 100000) {
+      return '${(amount / 100000).toStringAsFixed(2)} L';
+    }
+    if (amount == amount.roundToDouble()) {
+      return amount.toStringAsFixed(0);
+    }
+    return amount.toStringAsFixed(2);
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = widget.machine;
@@ -127,7 +141,10 @@ class _MachineCardState extends State<MachineCard> {
                               const SizedBox(height: 8),
 
                               // Metrics
-                              Row(
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -137,10 +154,11 @@ class _MachineCardState extends State<MachineCard> {
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
                                         const Icon(Icons.currency_rupee, size: 12, color: Color(0xFFA16207)),
                                         Text(
-                                          m.calculatedTotalAmount.toStringAsFixed(0),
+                                          _formatAmount(m.calculatedTotalAmount),
                                           style: AppTypography.caption.copyWith(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -150,7 +168,6 @@ class _MachineCardState extends State<MachineCard> {
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
@@ -159,11 +176,12 @@ class _MachineCardState extends State<MachineCard> {
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
                                         const Icon(Icons.build, size: 10, color: Color(0xFF4B5563)),
                                         const SizedBox(width: 4),
                                         Text(
-                                          '${m.calculatedTotalWork.toStringAsFixed(0)} ${m.rentType}',
+                                          '${_formatAmount(m.calculatedTotalWork)} ${m.rentType}',
                                           style: AppTypography.caption.copyWith(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -190,29 +208,38 @@ class _MachineCardState extends State<MachineCard> {
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         // Net Profit Pill
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isProfit ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
-                            border: Border.all(color: isProfit ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA)),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.show_chart, size: 14, color: isProfit ? AppColors.successDark : AppColors.danger),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${tr('netProfitLabel')}: ₹${netProfit.toStringAsFixed(0)}',
-                                style: AppTypography.caption.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: isProfit ? AppColors.successDark : AppColors.danger,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: isProfit ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                              border: Border.all(color: isProfit ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA)),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.show_chart, size: 14, color: isProfit ? AppColors.successDark : AppColors.danger),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    '${tr('netProfitLabel')}: ₹${_formatAmount(netProfit)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.caption.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: isProfit ? AppColors.successDark : AppColors.danger,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
 
                         // Toggle Button
                         Container(
@@ -223,6 +250,7 @@ class _MachineCardState extends State<MachineCard> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 _showDetails ? tr('hideDetailsButton') : tr('viewDetailsButton'),

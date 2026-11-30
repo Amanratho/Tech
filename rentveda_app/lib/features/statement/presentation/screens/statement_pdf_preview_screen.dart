@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/file_download_helper.dart';
 import '../../services/statement_pdf_service.dart';
 
 class StatementPdfPreviewScreen extends StatefulWidget {
@@ -98,27 +99,21 @@ class _StatementPdfPreviewScreenState extends State<StatementPdfPreviewScreen> {
   Future<void> _downloadPdf() async {
     if (_cachedPdfBytes == null) return;
     try {
-      Directory? dir;
-      if (Platform.isAndroid) {
-        // Try direct Download directory
-        final downloadDir = Directory('/storage/emulated/0/Download');
-        if (await downloadDir.exists()) {
-          dir = downloadDir;
-        } else {
-          dir = await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
-        }
-      } else {
-        dir = await getApplicationDocumentsDirectory();
-      }
-
-      final file = File('${dir.path}/$_fileName');
-      await file.writeAsBytes(_cachedPdfBytes!);
-
-      Fluttertoast.showToast(
-        msg: 'PDF डाउनलोड हो गया!\nफ़ाइल: $_fileName',
-        backgroundColor: AppColors.successDark,
-        toastLength: Toast.LENGTH_LONG,
+      final success = await FileDownloadHelper.saveToDownloads(
+        bytes: _cachedPdfBytes!,
+        fileName: _fileName,
+        mimeType: 'application/pdf',
       );
+
+      if (success) {
+        Fluttertoast.showToast(
+          msg: 'PDF आपके फोन के "Downloads" फोल्डर में डाउनलोड हो गया!\nफ़ाइल: $_fileName',
+          backgroundColor: AppColors.successDark,
+          toastLength: Toast.LENGTH_LONG,
+        );
+      } else {
+        await Printing.sharePdf(bytes: _cachedPdfBytes!, filename: _fileName);
+      }
     } catch (e) {
       // Fallback: use Printing.sharePdf
       await Printing.sharePdf(bytes: _cachedPdfBytes!, filename: _fileName);

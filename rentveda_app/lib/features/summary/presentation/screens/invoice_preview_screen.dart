@@ -11,6 +11,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/file_download_helper.dart';
 import '../../../profile/providers/profile_provider.dart';
 import '../../../invoice/presentation/widgets/formal_invoice_template.dart';
 
@@ -98,23 +99,19 @@ class _InvoicePreviewScreenState extends ConsumerState<InvoicePreviewScreen> {
 
     if (file != null && mounted) {
       try {
-        Directory? downloadDir;
-        if (Platform.isAndroid) {
-          try {
-            final publicDownload = Directory('/storage/emulated/0/Download');
-            if (await publicDownload.exists()) {
-              downloadDir = publicDownload;
-            }
-          } catch (_) {}
-          downloadDir ??= await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
-        } else {
-          downloadDir = await getApplicationDocumentsDirectory();
-        }
-        
         final fileName = file.path.split(RegExp(r'[/\\]')).last;
-        final finalPath = '${downloadDir.path}/$fileName';
-        await file.copy(finalPath);
-        
+        final saved = await FileDownloadHelper.saveExistingFileToDownloads(
+          filePath: file.path,
+          fileName: fileName,
+          mimeType: 'image/png',
+        );
+
+        if (!saved) {
+          final downloadDir = await getApplicationDocumentsDirectory();
+          final finalPath = '${downloadDir.path}/$fileName';
+          await file.copy(finalPath);
+        }
+
         Fluttertoast.showToast(
           msg: tr('invoiceSavedSuccess'),
           backgroundColor: AppColors.successDark,
