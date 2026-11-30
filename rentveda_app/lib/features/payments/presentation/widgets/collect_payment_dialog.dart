@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 
@@ -30,7 +31,8 @@ class _CollectPaymentDialogState extends State<CollectPaymentDialog> {
     _nameController = TextEditingController(text: widget.entry['customerName'] ?? '');
     _mobileController = TextEditingController(text: widget.entry['mobileNumber']?.toString() ?? '');
     
-    pendingAmount = double.tryParse(widget.entry['pendingAmount']?.toString() ?? '') ?? 0.0;
+    final rawPending = double.tryParse(widget.entry['pendingAmount']?.toString() ?? '') ?? 0.0;
+    pendingAmount = rawPending < 1.0 ? 0.0 : rawPending;
     _amountController = TextEditingController(
       text: pendingAmount % 1 == 0 ? pendingAmount.toInt().toString() : pendingAmount.toStringAsFixed(2),
     );
@@ -129,10 +131,28 @@ class _CollectPaymentDialogState extends State<CollectPaymentDialog> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  final amount = double.tryParse(_amountController.text) ?? 0;
-                  if (amount > 0 && amount <= pendingAmount) {
-                    widget.onSubmit(amount, _nameController.text, _mobileController.text);
+                  final text = _amountController.text.trim();
+                  final amount = double.tryParse(text);
+
+                  if (amount == null || amount < 0) {
+                    Fluttertoast.showToast(
+                      msg: tr('enterValidAmount') == 'enterValidAmount' ? 'Please enter a valid amount' : tr('enterValidAmount'),
+                    );
+                    return;
                   }
+
+                  // Allow submitting 0 to fully settle / clear zero or residual balance
+                  if (amount == 0) {
+                    widget.onSubmit(0, _nameController.text, _mobileController.text);
+                    return;
+                  }
+
+                  if (pendingAmount > 0 && amount > pendingAmount) {
+                    Fluttertoast.showToast(msg: tr('exceedPendingAmount'));
+                    return;
+                  }
+
+                  widget.onSubmit(amount, _nameController.text, _mobileController.text);
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.success,

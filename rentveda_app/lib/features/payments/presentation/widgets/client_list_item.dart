@@ -87,13 +87,13 @@ class ClientListItem extends StatelessWidget {
                 ),
               ],
             ),
-            if (pendingAmount > 0)
+            if (pendingAmount >= 1.0)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     tr('statusPending').toUpperCase(), // text-[10px] font-bold text-red-500 uppercase tracking-wider
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                       color: Colors.red,
@@ -124,7 +124,7 @@ class ClientListItem extends StatelessWidget {
                     Icon(Icons.check_circle, size: 10, color: Colors.green.shade600), // text-green-600
                     const SizedBox(width: 4), // gap-1
                     Text(
-                      'FULLY PAID', // text-[10px] font-bold uppercase tracking-wider
+                      tr('filterPaid').toUpperCase(), // text-[10px] font-bold uppercase tracking-wider
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,

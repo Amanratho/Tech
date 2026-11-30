@@ -8,6 +8,7 @@ import '../widgets/transaction_history_sheet.dart';
 import '../widgets/collect_payment_dialog.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 
 class PaymentTrackingScreen extends ConsumerStatefulWidget {
   const PaymentTrackingScreen({super.key});
@@ -76,13 +77,13 @@ class _PaymentTrackingScreenState extends ConsumerState<PaymentTrackingScreen> {
           final pendingAmount = (entry['pendingAmount'] ?? 0).toDouble();
           final paidAmount = (entry['paidAmount'] ?? 0).toDouble();
 
-          if (amount > pendingAmount) {
+          if (amount > pendingAmount && pendingAmount >= 1.0) {
             Fluttertoast.showToast(msg: tr('exceedPendingAmount'));
             return;
           }
 
-          final newPending = pendingAmount - amount;
-          final newPaid = paidAmount + amount;
+          final double newPending = (pendingAmount - amount <= 0.0 || amount == 0) ? 0.0 : (pendingAmount - amount);
+          final double newPaid = (amount == 0 && pendingAmount > 0) ? (paidAmount + pendingAmount) : (paidAmount + amount);
 
           final success = await ref.read(paymentTrackingProvider.notifier).updatePayment(
                 id: entry['_id'],
@@ -113,9 +114,10 @@ class _PaymentTrackingScreenState extends ConsumerState<PaymentTrackingScreen> {
       final searchMatches = name.contains(_searchQuery.toLowerCase()) || mobile.contains(_searchQuery);
       
       final pendingAmount = (user['pendingAmount'] ?? 0).toDouble();
+      final bool isPending = pendingAmount >= 1.0;
       bool filterMatches = true;
-      if (_filterType == 'pending') filterMatches = pendingAmount > 0;
-      if (_filterType == 'paid') filterMatches = pendingAmount <= 0;
+      if (_filterType == 'pending') filterMatches = isPending;
+      if (_filterType == 'paid') filterMatches = !isPending;
 
       return searchMatches && filterMatches;
     }).toList();
@@ -267,11 +269,8 @@ class _PaymentTrackingScreenState extends ConsumerState<PaymentTrackingScreen> {
               child: state.isLoading
                   ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
                   : state.error != null
-                      ? Center(
-                          child: Text(
-                            'Error: ${state.error}',
-                            style: AppTypography.bodyMain.copyWith(color: AppColors.danger),
-                          ),
+                      ? AppErrorWidget(
+                          onRetry: () => ref.read(paymentTrackingProvider.notifier).loadPayments(),
                         )
                       : RefreshIndicator(
                           color: AppColors.primary,

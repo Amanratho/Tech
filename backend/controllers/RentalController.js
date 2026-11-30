@@ -67,6 +67,10 @@ exports.addRentalEntry = async (req, res) => {
       paidAmount,
       pendingAmount
     );
+    const numPending = Number(pendingAmount) || 0;
+    const cleanPending = numPending < 1.0 ? 0 : numPending;
+    const cleanPaid = Number(paidAmount) || 0;
+
     const newRental = new Rental({
       customerName,
       mobileNumber,
@@ -75,14 +79,14 @@ exports.addRentalEntry = async (req, res) => {
       price,
       quantity,
       totalAmount,
-      paidAmount,
-      pendingAmount,
+      paidAmount: cleanPaid,
+      pendingAmount: cleanPending,
       uid,
       machineId,
       rentType,
       jobWork,
       reminderDate,
-      reminderStatus,
+      reminderStatus: cleanPending <= 0 ? "PAID" : (reminderStatus || "PENDING"),
       customerMobile,
     });
     await newRental.save();
@@ -130,8 +134,12 @@ exports.updatePayment = async (req, res) => {
       return res.status(400).json({ message: "Rental ID is required" });
     }
 
-    const updateFields = { paidAmount, pendingAmount };
-    if (Number(pendingAmount) <= 0) {
+    const numPending = Number(pendingAmount) || 0;
+    const cleanPending = numPending < 1.0 ? 0 : numPending;
+    const cleanPaid = Number(paidAmount) || 0;
+
+    const updateFields = { paidAmount: cleanPaid, pendingAmount: cleanPending };
+    if (cleanPending <= 0) {
       updateFields.reminderStatus = "PAID";
     }
 
@@ -189,13 +197,17 @@ exports.editRental = async (req, res) => {
       }
     }
 
+    const numPending = Number(pendingAmount) || 0;
+    const cleanPending = numPending < 1.0 ? 0 : numPending;
+    const cleanPaid = Number(paidAmount) || 0;
+
     const totalAmount = calculateRentalTotal(
       price,
       quantity,
       rentType,
       req.body.totalAmount,
-      paidAmount,
-      pendingAmount
+      cleanPaid,
+      cleanPending
     );
 
     const updatedRental = await Rental.findByIdAndUpdate(
@@ -208,12 +220,12 @@ exports.editRental = async (req, res) => {
         price,
         quantity,
         totalAmount,
-        paidAmount,
-        pendingAmount,
+        paidAmount: cleanPaid,
+        pendingAmount: cleanPending,
         ...(rentType ? { rentType } : {}),
         jobWork,
         reminderDate,
-        reminderStatus,
+        reminderStatus: cleanPending <= 0 ? "PAID" : (reminderStatus || "PENDING"),
         customerMobile,
         isEdited: true,
         $inc: { editCount: 1 },
