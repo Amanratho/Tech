@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 import '../../providers/reminders_provider.dart';
 import '../../utils/reminder_whatsapp_helper.dart';
 import '../widgets/edit_reminder_modal.dart';
@@ -206,21 +207,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
             child: state.isLoading
                 ? const Center(child: CircularProgressIndicator(color: AppColors.warning))
                 : state.error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Error: ${state.error}',
-                              style: AppTypography.bodyMain.copyWith(color: AppColors.danger),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: () => ref.read(remindersProvider.notifier).loadReminders(),
-                              child: Text(tr('reminderRetry')),
-                            )
-                          ],
-                        ),
+                    ? AppErrorWidget(
+                        onRetry: () => ref.read(remindersProvider.notifier).loadReminders(),
                       )
                     : displayedReminders.isEmpty
                         ? Center(

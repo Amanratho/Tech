@@ -8,6 +8,7 @@ import '../widgets/transaction_history_sheet.dart';
 import '../widgets/collect_payment_dialog.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 
 class PaymentTrackingScreen extends ConsumerStatefulWidget {
   const PaymentTrackingScreen({super.key});
@@ -267,11 +268,8 @@ class _PaymentTrackingScreenState extends ConsumerState<PaymentTrackingScreen> {
               child: state.isLoading
                   ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
                   : state.error != null
-                      ? Center(
-                          child: Text(
-                            'Error: ${state.error}',
-                            style: AppTypography.bodyMain.copyWith(color: AppColors.danger),
-                          ),
+                      ? AppErrorWidget(
+                          onRetry: () => ref.read(paymentTrackingProvider.notifier).loadPayments(),
                         )
                       : RefreshIndicator(
                           color: AppColors.primary,

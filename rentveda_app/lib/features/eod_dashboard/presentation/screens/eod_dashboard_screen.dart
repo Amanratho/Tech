@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 import '../../providers/eod_dashboard_provider.dart';
 
 class EodDashboardScreen extends ConsumerStatefulWidget {
@@ -202,7 +203,9 @@ class _EodDashboardScreenState extends ConsumerState<EodDashboardScreen> {
                   child: Center(child: CircularProgressIndicator(color: AppColors.warning)),
                 )
               else if (state.error != null)
-                Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(state.error!, style: const TextStyle(color: Colors.red))))
+                AppErrorWidget(
+                  onRetry: () => _fetchForFilter(_activeFilter),
+                )
               else if (state.summary != null && state.summary!['entryCount'] != null && state.summary!['entryCount'] > 0)
                 _buildDashboardContent(state.summary!)
               else

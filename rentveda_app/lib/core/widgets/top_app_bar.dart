@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'notification_bell.dart';
+import '../../features/home/providers/home_provider.dart';
+import '../../features/summary/providers/billing_history_provider.dart';
+import '../../features/statement/providers/statement_provider.dart';
+import '../../features/reminders/providers/reminders_provider.dart';
+import '../../features/payments/providers/payment_tracking_provider.dart';
+import '../../features/machine_maintenance/providers/machine_maintenance_provider.dart';
+import '../../features/profile/providers/profile_provider.dart';
+
 class RentVedaAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showBackButton;
   final VoidCallback? onBackTap;
@@ -91,14 +100,98 @@ class RentVedaAppBar extends StatelessWidget implements PreferredSizeWidget {
               ],
             ),
 
-            // Right side: Language toggle + Notification bell
+            // Right side: Refresh icon + Notification bell
             Row(
-              children: [
-                // Notification bell
-                const NotificationBell(),
+              children: const [
+                _GlobalRefreshButton(),
+                SizedBox(width: 8),
+                NotificationBell(),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GlobalRefreshButton extends ConsumerStatefulWidget {
+  const _GlobalRefreshButton();
+
+  @override
+  ConsumerState<_GlobalRefreshButton> createState() => _GlobalRefreshButtonState();
+}
+
+class _GlobalRefreshButtonState extends ConsumerState<_GlobalRefreshButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _isRefreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleRefresh() async {
+    if (_isRefreshing) return;
+    setState(() => _isRefreshing = true);
+    _controller.repeat();
+
+    try {
+      final location = GoRouterState.of(context).uri.path;
+      if (location.contains('bill-history')) {
+        await ref.read(billingHistoryProvider.notifier).loadBills();
+      } else if (location.contains('payment-tracking')) {
+        await ref.read(paymentTrackingProvider.notifier).loadPayments();
+      } else if (location.contains('statement')) {
+        await ref.read(statementProvider.notifier).loadRentals();
+      } else if (location.contains('reminders')) {
+        await ref.read(remindersProvider.notifier).loadReminders();
+      } else if (location.contains('machine-maintenance')) {
+        await ref.read(machineMaintenanceProvider.notifier).fetchMachineSummary();
+      } else if (location.contains('profile')) {
+        await ref.read(profileProvider.notifier).fetchProfile();
+      } else {
+        // default / home
+        await Future.wait([
+          ref.read(homeProvider.notifier).loadDashboardData(),
+          ref.read(remindersProvider.notifier).loadReminders(),
+        ]);
+      }
+    } catch (_) {
+      // Handled silently
+    } finally {
+      if (mounted) {
+        _controller.stop();
+        _controller.reset();
+        setState(() => _isRefreshing = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _handleRefresh,
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        child: RotationTransition(
+          turns: _controller,
+          child: const Icon(
+            Icons.refresh_rounded,
+            size: 24,
+            color: AppColors.textMain,
+          ),
         ),
       ),
     );

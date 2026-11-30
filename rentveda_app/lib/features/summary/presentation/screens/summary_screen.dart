@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 import '../widgets/bill_card.dart';
 import '../widgets/edit_bill_sheet.dart';
 import '../widgets/delete_bill_dialog.dart';
@@ -210,50 +211,58 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
               child: state.isLoading
                   ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
                   : state.error != null
-                      ? Center(
-                          child: Text(
-                            'Error: ${state.error}',
-                            style: AppTypography.bodyMain.copyWith(color: AppColors.danger),
-                          ),
+                      ? AppErrorWidget(
+                          onRetry: () => ref.read(billingHistoryProvider.notifier).loadBills(),
                         )
-                      : displayedBills.isEmpty
-                          ? Center(
-                              child: Text(
-                                'No bills found',
-                                style: AppTypography.caption.copyWith(color: AppColors.textMuted),
-                              ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: displayedBills.length,
-                              itemBuilder: (context, index) {
-                                final bill = displayedBills[index];
-                                return BillCard(
-                                  bill: bill,
-                                  onEdit: () {
-                                    showModalBottomSheet(
-                                      context: context,
-                                      isScrollControlled: true,
-                                      backgroundColor: Colors.transparent,
-                                      builder: (context) => Padding(
-                                        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-                                        child: SizedBox(
-                                          height: MediaQuery.of(context).size.height * 0.85,
-                                          child: EditBillSheet(bill: bill),
-                                        ),
+                      : RefreshIndicator(
+                          color: AppColors.primary,
+                          onRefresh: () => ref.read(billingHistoryProvider.notifier).loadBills(),
+                          child: displayedBills.isEmpty
+                              ? Center(
+                                  child: SingleChildScrollView(
+                                    physics: const AlwaysScrollableScrollPhysics(),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(32.0),
+                                      child: Text(
+                                        'No bills found',
+                                        style: AppTypography.caption.copyWith(color: AppColors.textMuted),
                                       ),
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.all(12),
+                                  itemCount: displayedBills.length,
+                                  itemBuilder: (context, index) {
+                                    final bill = displayedBills[index];
+                                    return BillCard(
+                                      bill: bill,
+                                      onEdit: () {
+                                        showModalBottomSheet(
+                                          context: context,
+                                          isScrollControlled: true,
+                                          backgroundColor: Colors.transparent,
+                                          builder: (context) => Padding(
+                                            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+                                            child: SizedBox(
+                                              height: MediaQuery.of(context).size.height * 0.85,
+                                              child: EditBillSheet(bill: bill),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      onDelete: () {
+                                        showDialog(
+                                          context: context,
+                                          builder: (context) => DeleteBillDialog(bill: bill),
+                                        );
+                                      },
+                                      onView: () => _openInvoicePreview(context, bill),
                                     );
                                   },
-                                  onDelete: () {
-                                    showDialog(
-                                      context: context,
-                                      builder: (context) => DeleteBillDialog(bill: bill),
-                                    );
-                                  },
-                                  onView: () => _openInvoicePreview(context, bill),
-                                );
-                              },
-                            ),
+                                ),
+                        ),
             ),
           ],
         ),
