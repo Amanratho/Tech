@@ -280,14 +280,14 @@ class _StartEntryScreenState extends ConsumerState<StartEntryScreen> {
         }
       } else {
         final paid = double.tryParse(_paidController.text) ?? 0.0;
-        if (paid >= _totalAmount) {
+        if (paid >= _totalAmount - 0.001) {
           if (paid > _totalAmount) {
             final totalStr = _totalAmount % 1 == 0 ? _totalAmount.toInt().toString() : _totalAmount.toString();
             _paidController.text = totalStr;
           }
           _pendingController.text = '0';
         } else {
-          final pending = _totalAmount - paid;
+          final pending = double.parse((_totalAmount - paid).toStringAsFixed(2));
           final pendingStr = pending % 1 == 0 ? pending.toInt().toString() : pending.toStringAsFixed(2);
           if (_pendingController.text != pendingStr) {
             _pendingController.text = pendingStr;
@@ -313,14 +313,20 @@ class _StartEntryScreenState extends ConsumerState<StartEntryScreen> {
         }
       } else {
         final pending = double.tryParse(_pendingController.text) ?? 0.0;
-        if (pending >= _totalAmount) {
+        if (pending <= 0.001) {
+          _pendingController.text = '0';
+          final totalStr = _totalAmount % 1 == 0 ? _totalAmount.toInt().toString() : _totalAmount.toString();
+          if (_paidController.text != totalStr) {
+            _paidController.text = totalStr;
+          }
+        } else if (pending >= _totalAmount) {
           if (pending > _totalAmount) {
             final totalStr = _totalAmount % 1 == 0 ? _totalAmount.toInt().toString() : _totalAmount.toString();
             _pendingController.text = totalStr;
           }
           _paidController.text = '0';
         } else {
-          final paid = _totalAmount - pending;
+          final paid = double.parse((_totalAmount - pending).toStringAsFixed(2));
           final paidStr = paid % 1 == 0 ? paid.toInt().toString() : paid.toStringAsFixed(2);
           if (_paidController.text != paidStr) {
             _paidController.text = paidStr;
@@ -431,7 +437,8 @@ class _StartEntryScreenState extends ConsumerState<StartEntryScreen> {
       return;
     }
 
-    final pendingAmount = double.tryParse(_pendingController.text) ?? 0.0;
+    final rawPending = double.tryParse(_pendingController.text) ?? 0.0;
+    final pendingAmount = rawPending < 1.0 ? 0.0 : rawPending;
 
     // If there is no pending amount, reminder is not needed
     if (pendingAmount <= 0) {
@@ -454,6 +461,7 @@ class _StartEntryScreenState extends ConsumerState<StartEntryScreen> {
       'totalAmount': _totalAmount,
       'paidAmount': double.tryParse(_paidController.text) ?? 0,
       'pendingAmount': pendingAmount,
+      'reminderStatus': pendingAmount <= 0 ? 'PAID' : 'PENDING',
       'rentType': _rentType,
       'machineId': _machineId,
       'jobWork': _jobWorkController.text,

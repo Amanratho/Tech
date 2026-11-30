@@ -69,14 +69,18 @@ class PaymentTrackingNotifier extends StateNotifier<PaymentTrackingState> {
       if (mobileNumber.isEmpty) continue;
 
       final paidAmt = double.tryParse(data['paidAmount']?.toString() ?? '') ?? 0.0;
-      final pendingAmt = double.tryParse(data['pendingAmount']?.toString() ?? '') ?? 0.0;
+      var pendingAmt = double.tryParse(data['pendingAmount']?.toString() ?? '') ?? 0.0;
+      // In INR, amounts less than 1.0 are considered fully settled/paid (eliminate floating-point drift)
+      if (pendingAmt < 1.0) {
+        pendingAmt = 0.0;
+      }
       final rawTotal = double.tryParse(data['totalAmount']?.toString() ?? '') ?? 0.0;
       final totalAmt = (paidAmt + pendingAmt > 0) ? (paidAmt + pendingAmt) : rawTotal;
 
       if (usersMap.containsKey(mobileNumber)) {
-        usersMap[mobileNumber]!['paidAmount'] += paidAmt;
-        usersMap[mobileNumber]!['pendingAmount'] += pendingAmt;
-        usersMap[mobileNumber]!['totalAmount'] += totalAmt;
+        usersMap[mobileNumber]!['paidAmount'] = (usersMap[mobileNumber]!['paidAmount'] as double) + paidAmt;
+        usersMap[mobileNumber]!['pendingAmount'] = (usersMap[mobileNumber]!['pendingAmount'] as double) + pendingAmt;
+        usersMap[mobileNumber]!['totalAmount'] = (usersMap[mobileNumber]!['totalAmount'] as double) + totalAmt;
       } else {
         usersMap[mobileNumber] = {
           ...data,
@@ -86,6 +90,15 @@ class PaymentTrackingNotifier extends StateNotifier<PaymentTrackingState> {
         };
       }
     }
+
+    // Clean up floating point precision on aggregated totals
+    for (final user in usersMap.values) {
+      final pending = (user['pendingAmount'] as double? ?? 0.0);
+      if (pending < 1.0) {
+        user['pendingAmount'] = 0.0;
+      }
+    }
+
     return usersMap.values.toList();
   }
 
@@ -99,9 +112,10 @@ class PaymentTrackingNotifier extends StateNotifier<PaymentTrackingState> {
     String? reminderId,
   }) async {
     try {
+      final double cleanPending = pendingAmount < 1.0 ? 0.0 : pendingAmount;
       final Map<String, dynamic> data = {
         '_id': id,
-        'pendingAmount': pendingAmount,
+        'pendingAmount': cleanPending,
         'paidAmount': paidAmount,
       };
       if (customerName != null) data['customerName'] = customerName;
