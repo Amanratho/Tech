@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/app_error_widget.dart';
 import '../../providers/machine_maintenance_provider.dart';
 import '../widgets/machine_card.dart';
 
@@ -47,24 +48,8 @@ class _MachineMaintenanceScreenState extends ConsumerState<MachineMaintenanceScr
     }
 
     if (state.error != null && state.summaries.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
-            const SizedBox(height: 16),
-            Text(
-              state.error!,
-              style: AppTypography.bodySecondary.copyWith(color: AppColors.danger),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => ref.read(machineMaintenanceProvider.notifier).fetchMachineSummary(),
-              child: Text(tr('eodFetchError')),
-            ),
-          ],
-        ),
+      return AppErrorWidget(
+        onRetry: () => ref.read(machineMaintenanceProvider.notifier).fetchMachineSummary(),
       );
     }
 

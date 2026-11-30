@@ -68,7 +68,9 @@ class TransactionHistorySheet extends StatelessWidget {
                 final entry = entries[index] as Map<String, dynamic>;
                 final createdAt = DateTime.tryParse(entry['createdAt'] ?? '') ?? DateTime.now();
                 final paidAmount = (entry['paidAmount'] ?? 0).toDouble();
-                final pendingAmount = (entry['pendingAmount'] ?? 0).toDouble();
+                final rawPending = (entry['pendingAmount'] ?? 0).toDouble();
+                final bool isPending = rawPending >= 1.0;
+                final pendingAmount = isPending ? rawPending : 0.0;
                 final totalAmount = (paidAmount + pendingAmount > 0)
                     ? (paidAmount + pendingAmount)
                     : (entry['totalAmount'] ?? 0).toDouble();
@@ -95,24 +97,24 @@ class TransactionHistorySheet extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: pendingAmount <= 0 ? AppColors.successBg : AppColors.dangerBg,
-                              border: Border.all(color: pendingAmount <= 0 ? AppColors.successBorder : AppColors.dangerBorder),
+                              color: !isPending ? AppColors.successBg : AppColors.dangerBg,
+                              border: Border.all(color: !isPending ? AppColors.successBorder : AppColors.dangerBorder),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  pendingAmount <= 0 ? Icons.check_circle : Icons.error,
+                                  !isPending ? Icons.check_circle : Icons.error,
                                   size: 12,
-                                  color: pendingAmount <= 0 ? AppColors.successDark : AppColors.dangerDark,
+                                  color: !isPending ? AppColors.successDark : AppColors.dangerDark,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  pendingAmount <= 0 ? (tr('filterPaid') == 'filterPaid' ? 'Paid' : tr('filterPaid')) : (tr('filterPending') == 'filterPending' ? 'Pending' : tr('filterPending')),
+                                  !isPending ? (tr('filterPaid') == 'filterPaid' ? 'Paid' : tr('filterPaid')) : (tr('filterPending') == 'filterPending' ? 'Pending' : tr('filterPending')),
                                   style: AppTypography.badgeText.copyWith(
                                     fontSize: 12,
-                                    color: pendingAmount <= 0 ? AppColors.successDark : AppColors.dangerDark,
+                                    color: !isPending ? AppColors.successDark : AppColors.dangerDark,
                                   ),
                                 ),
                               ],
@@ -135,7 +137,7 @@ class TransactionHistorySheet extends StatelessWidget {
                               Text('₹${totalAmount.toInt()}', style: AppTypography.cardHeader.copyWith(fontSize: 15)),
                             ],
                           ),
-                          if (pendingAmount > 0)
+                          if (isPending)
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
@@ -150,7 +152,7 @@ class TransactionHistorySheet extends StatelessWidget {
                       ),
 
                       // Collect Button
-                      if (pendingAmount > 0) ...[
+                      if (isPending) ...[
                         const SizedBox(height: 14),
                         SizedBox(
                           width: double.infinity,
