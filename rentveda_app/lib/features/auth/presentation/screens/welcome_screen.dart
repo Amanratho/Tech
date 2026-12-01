@@ -6,6 +6,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../providers/auth_provider.dart';
 import '../../../../core/services/notification_service.dart';
+import 'phone_email_verify_screen.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
@@ -66,6 +67,42 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       context.go(pending);
     } else {
       context.go('/home');
+    }
+  }
+
+  static const Set<String> _demoTestNumbers = {'9876543210', '9999999999', '1234567890'};
+
+  Future<void> _startOtpVerification({required bool isSignup}) async {
+    final authNotifier = ref.read(authProvider.notifier);
+    final mobile = _mobileController.text.trim();
+
+    if (_demoTestNumbers.contains(mobile)) {
+      final success = await authNotifier.sendOtp(mobile);
+      if (success && mounted) {
+        setState(() => _otpSent = true);
+        _showToast(tr('otpSentSuccess'));
+      }
+      return;
+    }
+
+    final accessToken = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => PhoneEmailVerifyScreen(mobileNo: mobile),
+      ),
+    );
+
+    if (accessToken == null || accessToken.isEmpty || !mounted) return;
+
+    final success = await authNotifier.completeAuthWithPhoneEmailToken(
+      accessToken: accessToken,
+      isSignup: isSignup,
+      username: isSignup ? _usernameController.text.trim() : null,
+      companyName: isSignup ? _companyController.text.trim() : null,
+    );
+
+    if (success && mounted) {
+      _showToast(isSignup ? tr('accountCreatedSuccess') : tr('successMessage'));
+      _navigateAfterAuth();
     }
   }
 
@@ -435,11 +472,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   _showToast(tr('pleaseEnterMobile'), isError: true);
                   return;
                 }
-                final success = await authNotifier.sendOtp(mobile);
-                if (success && mounted) {
-                  setState(() => _otpSent = true);
-                  _showToast(tr('otpSentSuccess'));
-                }
+                await _startOtpVerification(isSignup: false);
               },
             ),
           ],
@@ -717,11 +750,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 return;
               }
 
-              final success = await authNotifier.sendOtp(mobile);
-              if (success && mounted) {
-                setState(() => _otpSent = true);
-                _showToast(tr('otpSentSuccess'));
-              }
+              await _startOtpVerification(isSignup: true);
             },
           ),
         ],

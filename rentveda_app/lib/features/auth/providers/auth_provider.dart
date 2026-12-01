@@ -155,6 +155,76 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  // ─── RESOLVE PHONE.EMAIL ACCESS TOKEN & COMPLETE LOGIN OR SIGNUP ───
+  Future<bool> completeAuthWithPhoneEmailToken({
+    required String accessToken,
+    required bool isSignup,
+    String? username,
+    String? companyName,
+  }) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final peDio = Dio();
+      final peResp = await peDio.post(
+        'https://eapi.phone.email/getuser',
+        data: {
+          'access_token': accessToken,
+          'client_id': '17256383996208663558',
+        },
+        options: Options(contentType: Headers.formUrlEncodedContentType),
+      );
+
+      final peData = peResp.data;
+      if (peData is! Map || peData['status'] != 200) {
+        state = state.copyWith(
+          isLoading: false,
+          error: (peData is Map ? peData['message']?.toString() : null) ??
+              'Phone verification failed',
+        );
+        return false;
+      }
+
+      String cleanMobile =
+          (peData['phone_no'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
+      if (cleanMobile.length > 10 && cleanMobile.startsWith('91')) {
+        cleanMobile = cleanMobile.substring(2);
+      }
+
+      if (cleanMobile.length != 10) {
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Valid 10-digit mobile number could not be verified',
+        );
+        return false;
+      }
+
+      if (isSignup) {
+        return await signupWithPhone(
+          mobileNo: cleanMobile,
+          username: (username != null && username.trim().isNotEmpty)
+              ? username.trim()
+              : 'User_${cleanMobile.substring(cleanMobile.length - 4)}',
+          companyName: companyName?.trim(),
+          otp: 'PHONE_EMAIL_VERIFIED',
+        );
+      } else {
+        return await loginWithPhone(
+          mobileNo: cleanMobile,
+          otp: 'PHONE_EMAIL_VERIFIED',
+        );
+      }
+    } on DioException catch (e) {
+      final errorMsg = e.response?.data is Map
+          ? (e.response?.data['error'] ?? 'Phone verification failed')
+          : 'Phone verification failed';
+      state = state.copyWith(isLoading: false, error: errorMsg);
+      return false;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      return false;
+    }
+  }
+
   // ─── PHONE.EMAIL AUTH (1-Tap Verified Mobile Auth) ───
   Future<bool> loginWithPhoneEmail({
     String? accessToken,
