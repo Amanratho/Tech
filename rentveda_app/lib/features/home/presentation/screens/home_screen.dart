@@ -9,6 +9,9 @@ import '../widgets/quick_actions.dart';
 import '../widgets/machine_gallery.dart';
 import '../widgets/recent_activity.dart';
 import '../../../tracker/presentation/widgets/tracker_card.dart';
+import '../../../tracker/providers/tracker_provider.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_typography.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -29,6 +32,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       if (mounted) {
         ref.read(homeProvider.notifier).loadDashboardData();
         ref.read(profileProvider.notifier).fetchProfile();
+        ref.read(trackerProvider.notifier).refreshUnbilledSession();
       }
     });
   }
@@ -45,6 +49,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       // Refresh dashboard silently in background when returning to the app
       ref.read(homeProvider.notifier).loadDashboardData(isSilent: true);
       ref.read(profileProvider.notifier).fetchProfile();
+      ref.read(trackerProvider.notifier).refreshUnbilledSession();
     }
   }
 
@@ -188,6 +193,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   Widget build(BuildContext context) {
     final homeState = ref.watch(homeProvider);
     final profileState = ref.watch(profileProvider);
+    final trackerState = ref.watch(trackerProvider);
 
     // Check if popup announcement should be displayed
     if (profileState.userData != null) {
@@ -207,6 +213,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                       await Future.wait([
                         ref.read(homeProvider.notifier).loadDashboardData(),
                         ref.read(profileProvider.notifier).fetchProfile(),
+                        ref.read(trackerProvider.notifier).refreshUnbilledSession(),
                       ]);
                     },
                     child: SingleChildScrollView(
@@ -239,9 +246,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                           const QuickActions(),
                           const SizedBox(height: 24),
 
+                          // 3.5 Unbilled Tracker Session Guide Banner
+                          if (trackerState.latestUnbilledSession != null) ...[
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: _TrackerGuideBanner(
+                                session: trackerState.latestUnbilledSession!,
+                                matchingRentType: trackerState.matchingRentType,
+                                onDismiss: () => ref.read(trackerProvider.notifier).dismissUnbilledGuide(),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+
                           // 4. Machine Gallery
                           MachineGallery(
                             machines: homeState.machines,
+                            highlightRentType: trackerState.matchingRentType,
                             onAddTap: () => context.push('/add-machine'),
                           ),
                           const SizedBox(height: 24),
@@ -256,6 +277,128 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                       ),
                     ),
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrackerGuideBanner extends StatelessWidget {
+  final Map<String, dynamic> session;
+  final String? matchingRentType;
+  final VoidCallback onDismiss;
+
+  const _TrackerGuideBanner({
+    required this.session,
+    this.matchingRentType,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final type = session['type']?.toString().toUpperCase() ?? 'TIME';
+    final value = session['value']?.toString() ?? '';
+    final rentTypeLabel = matchingRentType ?? 'मशीन';
+
+    IconData icon;
+    String typeLabel;
+    if (type == 'TIME') {
+      icon = Icons.access_time_filled_rounded;
+      typeLabel = 'घंटे का काम पूरा हुआ';
+    } else if (type == 'AREA') {
+      icon = Icons.crop_free_rounded;
+      typeLabel = 'क्षेत्रफल मापा गया';
+    } else if (type == 'DISTANCE') {
+      icon = Icons.route_rounded;
+      typeLabel = 'दूरी मापी गई';
+    } else {
+      icon = Icons.pin_invoke_rounded;
+      typeLabel = 'काउंट पूरा हुआ';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.primaryGoldBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.15),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 20, color: AppColors.textMain),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      typeLabel,
+                      style: AppTypography.cardHeader.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.bgSurface,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Text(
+                        value,
+                        style: AppTypography.caption.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primaryDark,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'नीचे ⭐ हाइलाइटेड ($rentTypeLabel) मशीन पर टैप करें और सीधे बिल/एंट्री दर्ज करें!',
+                  style: AppTypography.bodySecondary.copyWith(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: onDismiss,
+            behavior: HitTestBehavior.opaque,
+            child: const Padding(
+              padding: EdgeInsets.all(4.0),
+              child: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: AppColors.textMuted,
+              ),
+            ),
           ),
         ],
       ),
