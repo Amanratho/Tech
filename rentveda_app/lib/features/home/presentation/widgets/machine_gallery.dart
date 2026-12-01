@@ -7,8 +7,14 @@ import '../../../../core/theme/app_typography.dart';
 class MachineGallery extends StatefulWidget {
   final List<dynamic> machines;
   final VoidCallback? onAddTap;
+  final String? highlightRentType;
 
-  const MachineGallery({super.key, required this.machines, this.onAddTap});
+  const MachineGallery({
+    super.key,
+    required this.machines,
+    this.onAddTap,
+    this.highlightRentType,
+  });
 
   @override
   State<MachineGallery> createState() => _MachineGalleryState();
@@ -24,6 +30,18 @@ class _MachineGalleryState extends State<MachineGallery> {
       final name = (machine['Machine_name'] ?? '').toString().toLowerCase();
       return name.contains(_searchQuery.toLowerCase());
     }).toList();
+
+    // Prioritize matching machines to the front when a tracker session is logged
+    if (widget.highlightRentType != null && widget.highlightRentType!.isNotEmpty) {
+      final target = widget.highlightRentType!.toLowerCase();
+      filteredMachines.sort((a, b) {
+        final aMatch = (a['RentType'] ?? '').toString().toLowerCase() == target;
+        final bMatch = (b['RentType'] ?? '').toString().toLowerCase() == target;
+        if (aMatch && !bMatch) return -1;
+        if (!aMatch && bMatch) return 1;
+        return 0;
+      });
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -196,6 +214,8 @@ class _MachineGalleryState extends State<MachineGallery> {
                 final name = machine['Machine_name'] ?? 'Machine';
                 final rentType = machine['RentType'] ?? 'Rate';
                 final image = machine['image'];
+                final isHighlighted = widget.highlightRentType != null &&
+                    rentType.toString().toLowerCase() == widget.highlightRentType!.toLowerCase();
 
                 return GestureDetector(
                   onTap: () {
@@ -209,8 +229,19 @@ class _MachineGalleryState extends State<MachineGallery> {
                     width: 155,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 4)],
+                      border: Border.all(
+                        color: isHighlighted ? AppColors.primary : AppColors.border,
+                        width: isHighlighted ? 2.5 : 1,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: isHighlighted
+                              ? AppColors.primary.withValues(alpha: 0.35)
+                              : Colors.black.withValues(alpha: 0.04),
+                          blurRadius: isHighlighted ? 8 : 4,
+                          spreadRadius: isHighlighted ? 1 : 0,
+                        ),
+                      ],
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Stack(
@@ -225,6 +256,42 @@ class _MachineGalleryState extends State<MachineGallery> {
                           )
                         else
                           _machinePlaceholder(),
+
+                        // Top Badge if highlighted
+                        if (isHighlighted)
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(8),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.25),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.star_rounded, size: 12, color: AppColors.textMain),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'चुनें',
+                                    style: AppTypography.badgeText.copyWith(
+                                      color: AppColors.textMain,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
 
                         // Gradient overlay
                         Container(

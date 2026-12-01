@@ -467,7 +467,7 @@ const phoneSignup = async (req, res) => {
 
 const phoneEmailLogin = async (req, res) => {
   const { user_json_url, accessToken, access_token } = req.body;
-  const token = accessToken || access_token;
+  const phoneEmailToken = accessToken || access_token;
   let countryCode = "+91";
   let mobileNo = "";
   let firstName = "";
@@ -486,10 +486,10 @@ const phoneEmailLogin = async (req, res) => {
       mobileNo = (data.user_phone_number || "").toString().trim();
       firstName = data.user_first_name || "";
       lastName = data.user_last_name || "";
-    } else if (token) {
+    } else if (phoneEmailToken) {
       const clientId = process.env.PHONE_EMAIL_CLIENT_ID || "17256383996208663558";
       const params = new URLSearchParams();
-      params.append("access_token", token);
+      params.append("access_token", phoneEmailToken);
       params.append("client_id", clientId);
       const resp = await fetch("https://eapi.phone.email/getuser", {
         method: "POST",

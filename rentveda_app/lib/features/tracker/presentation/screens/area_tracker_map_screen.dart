@@ -9,6 +9,8 @@ import '../../providers/area_tracker_provider.dart';
 import '../../providers/tracker_provider.dart';
 import '../../utils/area_calculator.dart';
 import '../widgets/area_result_modal.dart';
+import '../widgets/work_completed_sheet.dart';
+import '../../../home/providers/home_provider.dart';
 
 class AreaTrackerMapScreen extends ConsumerStatefulWidget {
   const AreaTrackerMapScreen({super.key});
@@ -838,12 +840,17 @@ class _AreaTrackerMapScreenState extends ConsumerState<AreaTrackerMapScreen> {
       builder: (ctx) => AreaResultModal(
         polygonPoints: points,
         perimeterMeters: perimeter,
-        onSave: (double acres) {
+        onSave: (double acres) async {
           // Record to trackerProvider and store as pending acre session
-          ref.read(trackerProvider.notifier).doneArea(acres);
+          final session = await ref.read(trackerProvider.notifier).doneArea(acres);
           ref.read(areaTrackerProvider.notifier).reset();
           Fluttertoast.showToast(msg: tr('areaSavedSuccessToast'));
-          Navigator.of(context).pop();
+          Navigator.of(context).pop(); // pop modal
+          Navigator.of(context).pop(); // return to HomeScreen
+          if (context.mounted && session != null) {
+            final machines = ref.read(homeProvider).machines;
+            WorkCompletedSheet.show(context, session: session, machines: machines);
+          }
         },
       ),
     );

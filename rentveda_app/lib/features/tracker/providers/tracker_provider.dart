@@ -16,6 +16,7 @@ class TrackerState {
   final double distance;
   final int? startTime;
   final String? error;
+  final Map<String, dynamic>? latestUnbilledSession;
 
   TrackerState({
     this.activeTab = TrackerTab.time,
@@ -25,7 +26,18 @@ class TrackerState {
     this.distance = 0.0,
     this.startTime,
     this.error,
+    this.latestUnbilledSession,
   });
+
+  String? get matchingRentType {
+    if (latestUnbilledSession == null) return null;
+    final type = latestUnbilledSession!['type']?.toString().toUpperCase();
+    if (type == 'TIME') return 'Hour';
+    if (type == 'AREA') return 'Acre';
+    if (type == 'COUNT') return 'Quantity';
+    if (type == 'DISTANCE') return 'Km';
+    return null;
+  }
 
   TrackerState copyWith({
     TrackerTab? activeTab,
@@ -35,6 +47,8 @@ class TrackerState {
     double? distance,
     int? startTime,
     String? error,
+    Map<String, dynamic>? latestUnbilledSession,
+    bool clearLatestUnbilled = false,
   }) {
     return TrackerState(
       activeTab: activeTab ?? this.activeTab,
@@ -44,6 +58,7 @@ class TrackerState {
       distance: distance ?? this.distance,
       startTime: startTime ?? this.startTime,
       error: error,
+      latestUnbilledSession: clearLatestUnbilled ? null : (latestUnbilledSession ?? this.latestUnbilledSession),
     );
   }
 }
@@ -88,6 +103,8 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       currentTime = savedPausedTime;
     }
 
+    final unbilled = await TrackerNotifier.getLatestUnbilledSession();
+
     state = state.copyWith(
       activeTab: tab,
       count: currentCount,
@@ -95,6 +112,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
       timerStatus: status,
       time: currentTime,
       startTime: currentStartTime,
+      latestUnbilledSession: unbilled,
     );
 
     if (status == TimerStatus.running) {
@@ -165,30 +183,57 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     await prefs.setInt('rentveda_pausedTime', state.time);
   }
 
-  Future<void> _recordHistory({
+  Future<Map<String, dynamic>> _recordHistory({
     required String type,
     required String value,
     required String rawValue,
     required double qty,
   }) async {
+    final sessionData = {
+      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'type': type,
+      'value': value,
+      'rawValue': rawValue,
+      'qty': qty,
+      'timestamp': DateTime.now().toIso8601String(),
+      'isBilled': false,
+    };
     try {
       final prefs = await SharedPreferences.getInstance();
       final historyList = prefs.getStringList('rentveda_tracker_history') ?? [];
-      final newItem = jsonEncode({
-        'id': DateTime.now().millisecondsSinceEpoch.toString(),
-        'type': type,
-        'value': value,
-        'rawValue': rawValue,
-        'qty': qty,
-        'timestamp': DateTime.now().toIso8601String(),
-        'isBilled': false,
-      });
+      final newItem = jsonEncode(sessionData);
       final updatedList = [newItem, ...historyList];
       if (updatedList.length > 30) {
         updatedList.removeRange(30, updatedList.length);
       }
       await prefs.setStringList('rentveda_tracker_history', updatedList);
     } catch (_) {}
+    return sessionData;
+  }
+
+  static Future<Map<String, dynamic>?> getLatestUnbilledSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final historyList = prefs.getStringList('rentveda_tracker_history') ?? [];
+      for (final item in historyList) {
+        final map = jsonDecode(item) as Map<String, dynamic>;
+        if (map['isBilled'] != true) {
+          return map;
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> refreshUnbilledSession() async {
+    final unbilled = await TrackerNotifier.getLatestUnbilledSession();
+    state = state.copyWith(latestUnbilledSession: unbilled, clearLatestUnbilled: unbilled == null);
+  }
+
+  void dismissUnbilledGuide() {
+    state = state.copyWith(clearLatestUnbilled: true);
   }
 
   static Future<List<Map<String, dynamic>>> getUnbilledSessionsByType(String type, {int limit = 5}) async {
@@ -292,7 +337,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     }
   }
 
-  void doneTime() async {
+  Future<Map<String, dynamic>?> doneTime() async {
     final timeVal = state.time;
     final hrs = (timeVal ~/ 3600);
     final mins = ((timeVal % 3600) ~/ 60);
@@ -307,22 +352,26 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
 
     _timer?.cancel();
 
-    state = state.copyWith(
-      timerStatus: TimerStatus.idle,
-      time: 0,
-      startTime: null,
-    );
-
+    Map<String, dynamic>? session;
     if (timeVal > 0) {
       final double hours = timeVal / 3600;
       final double qty = double.parse(hours.toStringAsFixed(2));
-      await _recordHistory(
+      session = await _recordHistory(
         type: 'TIME',
         value: formattedTime,
         rawValue: timeVal.toString(),
         qty: qty,
       );
     }
+
+    state = state.copyWith(
+      timerStatus: TimerStatus.idle,
+      time: 0,
+      startTime: null,
+      latestUnbilledSession: session,
+    );
+
+    return session;
   }
 
   // --- COUNT LOGIC ---
@@ -341,22 +390,28 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     await prefs.setInt('rentveda_count', newCount);
   }
 
-  void doneCount() async {
+  Future<Map<String, dynamic>?> doneCount() async {
     final countVal = state.count;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('rentveda_pending_count_entry', countVal);
     await prefs.remove('rentveda_count');
 
-    state = state.copyWith(count: 0);
-
+    Map<String, dynamic>? session;
     if (countVal > 0) {
-      await _recordHistory(
+      session = await _recordHistory(
         type: 'COUNT',
         value: '$countVal units',
         rawValue: countVal.toString(),
         qty: countVal.toDouble(),
       );
     }
+
+    state = state.copyWith(
+      count: 0,
+      latestUnbilledSession: session,
+    );
+
+    return session;
   }
 
   // --- DISTANCE LOGIC ---
@@ -432,7 +487,7 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     _lastPosition = null;
   }
 
-  void doneDistance() async {
+  Future<Map<String, dynamic>?> doneDistance() async {
     final distVal = state.distance;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('rentveda_pending_km_entry', distVal);
@@ -445,36 +500,43 @@ class TrackerNotifier extends StateNotifier<TrackerState> {
     await prefs.remove('rentveda_startTime');
     await prefs.remove('rentveda_pausedTime');
 
-    state = state.copyWith(
-      timerStatus: TimerStatus.idle,
-      distance: 0.0,
-      time: 0,
-      startTime: null,
-    );
-
+    Map<String, dynamic>? session;
     if (distVal > 0) {
       final double qty = double.parse(distVal.toStringAsFixed(2));
-      await _recordHistory(
+      session = await _recordHistory(
         type: 'DISTANCE',
         value: '${distVal.toStringAsFixed(2)} KM',
         rawValue: distVal.toStringAsFixed(2),
         qty: qty,
       );
     }
+
+    state = state.copyWith(
+      timerStatus: TimerStatus.idle,
+      distance: 0.0,
+      time: 0,
+      startTime: null,
+      latestUnbilledSession: session,
+    );
+
+    return session;
   }
 
-  void doneArea(double acres) async {
-    if (acres <= 0) return;
+  Future<Map<String, dynamic>?> doneArea(double acres) async {
+    if (acres <= 0) return null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('rentveda_pending_acre_entry', acres);
 
     final double qty = double.parse(acres.toStringAsFixed(2));
-    await _recordHistory(
+    final session = await _recordHistory(
       type: 'AREA',
       value: '${acres.toStringAsFixed(2)} Acre',
       rawValue: acres.toStringAsFixed(2),
       qty: qty,
     );
+
+    state = state.copyWith(latestUnbilledSession: session);
+    return session;
   }
 
   @override
