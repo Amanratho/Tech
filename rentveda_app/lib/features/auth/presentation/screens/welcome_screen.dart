@@ -6,7 +6,6 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../providers/auth_provider.dart';
 import '../../../../core/services/notification_service.dart';
-import 'phone_email_verify_screen.dart';
 
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
@@ -70,39 +69,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     }
   }
 
-  static const Set<String> _demoTestNumbers = {'9876543210', '9999999999', '1234567890'};
-
-  Future<void> _startOtpVerification({required bool isSignup}) async {
+  Future<void> _sendOtpToMobile() async {
     final authNotifier = ref.read(authProvider.notifier);
     final mobile = _mobileController.text.trim();
-
-    if (_demoTestNumbers.contains(mobile)) {
-      final success = await authNotifier.sendOtp(mobile);
-      if (success && mounted) {
-        setState(() => _otpSent = true);
-        _showToast(tr('otpSentSuccess'));
-      }
-      return;
-    }
-
-    final accessToken = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => PhoneEmailVerifyScreen(mobileNo: mobile),
-      ),
-    );
-
-    if (accessToken == null || accessToken.isEmpty || !mounted) return;
-
-    final success = await authNotifier.completeAuthWithPhoneEmailToken(
-      accessToken: accessToken,
-      isSignup: isSignup,
-      username: isSignup ? _usernameController.text.trim() : null,
-      companyName: isSignup ? _companyController.text.trim() : null,
-    );
-
+    final success = await authNotifier.sendOtp(mobile);
     if (success && mounted) {
-      _showToast(isSignup ? tr('accountCreatedSuccess') : tr('successMessage'));
-      _navigateAfterAuth();
+      _otpController.clear();
+      setState(() => _otpSent = true);
+      _showToast(tr('otpSentSuccess'));
     }
   }
 
@@ -396,7 +370,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             _buildLabeledInput(
               label: tr('verify_otp'),
               controller: _otpController,
-              placeholder: tr('enter4DigitOtp'),
+              placeholder: tr('enter_otp'),
               icon: Icons.lock_clock_outlined,
               keyboardType: TextInputType.number,
               maxLength: 6,
@@ -420,7 +394,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 // Verify OTP first
                 final isOtpValid = await authNotifier.verifyOtp(mobile, otp);
                 if (!isOtpValid) {
-                  _showToast(tr('invalid_otp'), isError: true);
                   return;
                 }
 
@@ -449,11 +422,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   ),
                 ),
                 GestureDetector(
-                  onTap: () async {
-                    final mobile = _mobileController.text.trim();
-                    await authNotifier.sendOtp(mobile);
-                    _showToast(tr('otpSentSuccess'));
-                  },
+                  onTap: _sendOtpToMobile,
                   child: Text(
                     tr('resendOtp'),
                     style: GoogleFonts.inter(fontSize: 12, color: textMuted, fontWeight: FontWeight.w600),
@@ -472,7 +441,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   _showToast(tr('pleaseEnterMobile'), isError: true);
                   return;
                 }
-                await _startOtpVerification(isSignup: false);
+                await _sendOtpToMobile();
               },
             ),
           ],
@@ -678,7 +647,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
           _buildLabeledInput(
             label: tr('verify_otp'),
             controller: _otpController,
-            placeholder: tr('enter4DigitOtp'),
+            placeholder: tr('enter_otp'),
             icon: Icons.lock_clock_outlined,
             keyboardType: TextInputType.number,
             maxLength: 6,
@@ -702,9 +671,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               }
 
               // Verify OTP
-              final isOtpValid = await authNotifier.verifyOtp(mobile, otp);
+              final isOtpValid = await authNotifier.verifyOtp(mobile, otp, fullName: name);
               if (!isOtpValid) {
-                _showToast(tr('invalid_otp'), isError: true);
                 return;
               }
 
@@ -724,14 +692,27 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             },
           ),
           const SizedBox(height: 12),
-          Center(
-            child: GestureDetector(
-              onTap: () => setState(() => _otpSent = false),
-              child: Text(
-                tr('changeNumber'),
-                style: GoogleFonts.inter(fontSize: 12, color: primaryDark, fontWeight: FontWeight.w700),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              GestureDetector(
+                onTap: () => setState(() {
+                  _otpSent = false;
+                  _otpController.clear();
+                }),
+                child: Text(
+                  tr('changeNumber'),
+                  style: GoogleFonts.inter(fontSize: 12, color: primaryDark, fontWeight: FontWeight.w700),
+                ),
               ),
-            ),
+              GestureDetector(
+                onTap: _sendOtpToMobile,
+                child: Text(
+                  tr('resendOtp'),
+                  style: GoogleFonts.inter(fontSize: 12, color: textMuted, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
           ),
         ] else ...[
           _buildPrimaryButton(
@@ -750,7 +731,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 return;
               }
 
-              await _startOtpVerification(isSignup: true);
+              await _sendOtpToMobile();
             },
           ),
         ],
