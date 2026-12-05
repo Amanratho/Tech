@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
@@ -35,12 +37,32 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
+  static const String _phoneEmailClientId = '17256383996208663558';
+  static const Set<String> _demoTestNumbers = {'9876543210', '9999999999', '1234567890'};
+
   final ApiClient apiClient;
+  String? _phoneEmailCookie;
+  bool _phoneEmailFlagNameExist = true;
+  String _phoneEmailAllowAuthName = '1';
 
   AuthNotifier(this.apiClient) : super(AuthState());
 
   void resetOtp() {
+    _phoneEmailCookie = null;
     state = state.copyWith(otpSent: false, otpVerified: false);
+  }
+
+  Map<String, dynamic> _parseJsonBody(dynamic raw) {
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      final decoded = jsonDecode(raw.trim());
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    }
+    return {};
   }
 
   // ─── LOGIN (Email/Password Fallback) ───
@@ -147,6 +169,76 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final errorMsg = e.response?.data is Map
           ? (e.response?.data['error'] ?? 'Login failed')
           : 'Server error';
+      state = state.copyWith(isLoading: false, error: errorMsg);
+      return false;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      return false;
+    }
+  }
+
+  // ─── RESOLVE PHONE.EMAIL ACCESS TOKEN & COMPLETE LOGIN OR SIGNUP ───
+  Future<bool> completeAuthWithPhoneEmailToken({
+    required String accessToken,
+    required bool isSignup,
+    String? username,
+    String? companyName,
+  }) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final peDio = Dio();
+      final peResp = await peDio.post(
+        'https://eapi.phone.email/getuser',
+        data: {
+          'access_token': accessToken,
+          'client_id': '17256383996208663558',
+        },
+        options: Options(contentType: Headers.formUrlEncodedContentType),
+      );
+
+      final peData = peResp.data;
+      if (peData is! Map || peData['status'] != 200) {
+        state = state.copyWith(
+          isLoading: false,
+          error: (peData is Map ? peData['message']?.toString() : null) ??
+              'Phone verification failed',
+        );
+        return false;
+      }
+
+      String cleanMobile =
+          (peData['phone_no'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
+      if (cleanMobile.length > 10 && cleanMobile.startsWith('91')) {
+        cleanMobile = cleanMobile.substring(2);
+      }
+
+      if (cleanMobile.length != 10) {
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Valid 10-digit mobile number could not be verified',
+        );
+        return false;
+      }
+
+      if (isSignup) {
+        return await signupWithPhone(
+          mobileNo: cleanMobile,
+          username: (username != null && username.trim().isNotEmpty)
+              ? username.trim()
+              : 'User_${cleanMobile.substring(cleanMobile.length - 4)}',
+          companyName: companyName?.trim(),
+          otp: 'PHONE_EMAIL_VERIFIED',
+        );
+      } else {
+        return await loginWithPhone(
+          mobileNo: cleanMobile,
+          otp: 'PHONE_EMAIL_VERIFIED',
+        );
+      }
+    } on DioException catch (e) {
+      final errorMsg = e.response?.data is Map
+          ? (e.response?.data['error'] ?? 'Phone verification failed')
+          : 'Phone verification failed';
       state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
     } catch (e) {
@@ -269,55 +361,158 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  // ─── SEND OTP (Mobile or Email) ───
+  // ─── SEND OTP (Phone.Email for real mobile numbers, backend for email/demo) ───
   Future<bool> sendOtp(String target) async {
     state = state.copyWith(isLoading: true, error: null);
+    final cleanTarget = target.trim();
+    final isEmail = cleanTarget.contains('@');
+
     try {
-      final isEmail = target.contains('@');
-      final response = await apiClient.dio.post('/otp/send-otp', data: {
-        if (isEmail) 'email': target.trim() else 'mobileNo': target.trim(),
-      });
-      if (response.data['success'] == true) {
+      if (isEmail || _demoTestNumbers.contains(cleanTarget)) {
+        final response = await apiClient.dio.post('/otp/send-otp', data: {
+          if (isEmail) 'email': cleanTarget else 'mobileNo': cleanTarget,
+        });
+        if (response.data['success'] == true) {
+          state = state.copyWith(isLoading: false, otpSent: true);
+          return true;
+        }
+        state = state.copyWith(isLoading: false, error: tr('otpSendFail'));
+        return false;
+      }
+
+      // Real Indian mobile number -> send FREE real OTP directly via Phone.Email
+      final peDio = Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
+      ));
+      final resp = await peDio.post(
+        'https://auth.phone.email/submit-login',
+        data: {
+          'phone_country': '+91',
+          'phone_no': cleanTarget,
+          'client_id': _phoneEmailClientId,
+          'redirect_url': '',
+        },
+        options: Options(contentType: Headers.formUrlEncodedContentType),
+      );
+
+      final setCookies = resp.headers['set-cookie'];
+      if (setCookies != null && setCookies.isNotEmpty) {
+        _phoneEmailCookie = setCookies
+            .map((c) => c.split(';').first.trim())
+            .where((c) => c.isNotEmpty)
+            .join('; ');
+      }
+
+      final data = _parseJsonBody(resp.data);
+      final flag = data['flag'];
+
+      if (flag == 1 || flag == 2 || flag == 6) {
+        _phoneEmailFlagNameExist = data['flagNameExist'] == true;
+        _phoneEmailAllowAuthName =
+            data['flag_allow_auth_name']?.toString() ?? '1';
         state = state.copyWith(isLoading: false, otpSent: true);
         return true;
       }
-      state = state.copyWith(isLoading: false, error: 'Failed to send OTP');
+
+      String errMsg = tr('otpSendFail');
+      if (flag == 7) {
+        errMsg = 'Please retry after 3 minutes';
+      } else if (flag == 5) {
+        errMsg = tr('pleaseEnterMobile');
+      } else if (flag == 4) {
+        errMsg = 'Maximum OTP attempts reached. Try again later.';
+      } else if (flag == 8) {
+        errMsg = 'OTP service temporarily unavailable';
+      }
+      state = state.copyWith(isLoading: false, error: errMsg);
       return false;
     } on DioException catch (e) {
       final errorMsg = e.response?.data is Map
-          ? (e.response?.data['error'] ?? 'Failed to send OTP')
-          : 'Server error';
+          ? (e.response?.data['error'] ?? tr('otpSendFail'))
+          : tr('otpSendFail');
       state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: 'Connection error');
+      state = state.copyWith(isLoading: false, error: tr('otpSendFail'));
       return false;
     }
   }
 
-  // ─── VERIFY OTP (Mobile or Email) ───
-  Future<bool> verifyOtp(String target, String otp) async {
+  // ─── VERIFY OTP (Phone.Email for real mobile numbers, backend for email/demo) ───
+  Future<bool> verifyOtp(String target, String otp, {String? fullName}) async {
     state = state.copyWith(isLoading: true, error: null);
+    final cleanTarget = target.trim();
+    final isEmail = cleanTarget.contains('@');
+
     try {
-      final isEmail = target.contains('@');
-      final response = await apiClient.dio.post('/otp/verify-otp', data: {
-        if (isEmail) 'email': target.trim() else 'mobileNo': target.trim(),
-        'otp': otp.trim(),
-      });
-      if (response.data['success'] == true) {
+      if (isEmail || _demoTestNumbers.contains(cleanTarget)) {
+        final response = await apiClient.dio.post('/otp/verify-otp', data: {
+          if (isEmail) 'email': cleanTarget else 'mobileNo': cleanTarget,
+          'otp': otp.trim(),
+        });
+        if (response.data['success'] == true) {
+          state = state.copyWith(isLoading: false, otpVerified: true);
+          return true;
+        }
+        state = state.copyWith(isLoading: false, error: tr('invalid_otp'));
+        return false;
+      }
+
+      if (_phoneEmailCookie == null || _phoneEmailCookie!.isEmpty) {
+        state = state.copyWith(isLoading: false, error: tr('verificationError'));
+        return false;
+      }
+
+      String fname = '';
+      String lname = '';
+      if (!_phoneEmailFlagNameExist) {
+        final parts = (fullName ?? 'RentVeda User').trim().split(RegExp(r'\s+'));
+        fname = parts.isNotEmpty && parts.first.isNotEmpty
+            ? parts.first
+            : 'RentVeda';
+        lname = parts.length > 1 ? parts.sublist(1).join(' ') : 'User';
+      }
+
+      final peDio = Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
+      ));
+      final resp = await peDio.post(
+        'https://auth.phone.email/verify-login',
+        data: {
+          'otp': otp.trim(),
+          'client_id': _phoneEmailClientId,
+          'device': '',
+          'business_name': '',
+          'redirect_url': '',
+          'fname': fname,
+          'lname': lname,
+          'ue': _phoneEmailFlagNameExist ? '1' : '0',
+          'flag_allow_auth_name': _phoneEmailAllowAuthName,
+        },
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {'Cookie': _phoneEmailCookie!},
+        ),
+      );
+
+      final data = _parseJsonBody(resp.data);
+      if (data['flag'] == 1) {
         state = state.copyWith(isLoading: false, otpVerified: true);
         return true;
       }
-      state = state.copyWith(isLoading: false, error: 'Invalid OTP');
+
+      state = state.copyWith(isLoading: false, error: tr('invalid_otp'));
       return false;
     } on DioException catch (e) {
       final errorMsg = e.response?.data is Map
-          ? (e.response?.data['error'] ?? 'Invalid OTP')
-          : 'Server error';
+          ? (e.response?.data['error'] ?? tr('invalid_otp'))
+          : tr('verificationError');
       state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: 'Connection error');
+      state = state.copyWith(isLoading: false, error: tr('verificationError'));
       return false;
     }
   }
