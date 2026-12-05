@@ -516,10 +516,38 @@ function RecentActivitySection() {
   );
 }
 
+// ─── 6. PUBLIC SUBSCRIPTION OVERVIEW (INR) ────────────────────
+function SubscriptionHighlight() {
+  return (
+    <div className="px-4 mt-6">
+      <div className="bg-white border border-[#e2e2e2] rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#795900] bg-[#fffdf0] border border-[#fbc02d]/40 px-2.5 py-0.5 rounded-full">
+            RentVeda SaaS Plans
+          </span>
+          <h3 className="text-sm font-extrabold text-[#1a1c1c] mt-2">
+            Machinery Rental Diary Starting at ₹30 / Month
+          </h3>
+          <p className="text-xs text-[#4f4633] mt-0.5">
+            Track work hours &amp; GPS acres, generate PDF bills, and manage pending dues. Plans: ₹30/month, ₹85/3 months, ₹300/year (INR).
+          </p>
+        </div>
+        <Link
+          to="/pricing"
+          className="inline-flex items-center justify-center gap-1.5 bg-[#f59e0b] hover:bg-[#d97706] text-black font-bold text-xs px-4 py-2.5 rounded-xl no-underline hover:no-underline flex-shrink-0 transition-colors"
+        >
+          <span>View Plans</span>
+          <FaArrowRight size={10} />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 // ─── MAIN HOME COMPONENT ─────────────────────────────────────
 function Home() {
   return (
-    <div className="bg-[#f9f9f9] text-[#1a1c1c] min-h-screen pt-16 pb-24 font-body-md overflow-x-hidden">
+    <div className="bg-[#f9f9f9] text-[#1a1c1c] min-h-screen pt-16 pb-8 font-body-md overflow-x-hidden">
       {/* 1. Dashboard Header with Greeting & Metric Cards */}
       <DashboardHeader />
 
@@ -541,6 +569,9 @@ function Home() {
 
       {/* 5. Recent Activity Feed */}
       <RecentActivitySection />
+
+      {/* 6. Subscription Overview */}
+      <SubscriptionHighlight />
     </div>
   );
 }

@@ -2,35 +2,44 @@ import React from 'react';
 
 const RefundPolicy = () => {
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto', fontFamily: 'Arial, sans-serif', color: '#333', lineHeight: '1.6' }}>
-      <h1 style={{ borderBottom: '2px solid #2563eb', paddingBottom: '10px', color: '#2563eb' }}>Refund & Cancellation Policy for RentVeda</h1>
-      <p><strong>Effective Date:</strong> May 21, 2026</p>
+    <div className="min-h-screen bg-[#f9f9f9] pt-20 pb-12 px-4">
+      <div className="max-w-3xl mx-auto bg-white rounded-3xl border border-[#e2e2e2] p-6 md:p-8 text-[#1f2937] leading-relaxed shadow-sm">
+        <h1 className="text-2xl font-extrabold border-b-2 border-[#f59e0b] pb-3 mb-4 text-[#1a1c1c]">
+          Refund &amp; Cancellation Policy for RentVeda
+        </h1>
+        <p className="text-xs text-[#6b7280] mb-6">
+          <strong>Effective Date:</strong> May 21, 2026 &bull; <strong>Legal Entity:</strong> RentVeda (Sole Proprietorship by Aman Rathod)
+        </p>
 
-      <h2>1. Digital Services & Platform Fees</h2>
-      <p>
-        RentVeda is a SaaS (Software as a Service) platform. The payments made on our platform are generally for wallet recharges or platform convenience fees (e.g., 2% per transaction).
-      </p>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">1. Digital SaaS Subscription Services</h2>
+        <p className="text-sm text-[#4b5563]">
+          RentVeda is a Software-as-a-Service (SaaS) platform for machinery rental tracking, digital billing, and expense management. Payments made on RentVeda are exclusively for SaaS subscription plans (Monthly ₹30, Quarterly ₹85, and Annual ₹300 in INR) to access software features on the RentVeda mobile app and web portal.
+        </p>
 
-      <h2>2. Refund Eligibility</h2>
-      <ul>
-        <li>
-          <strong>Failed Transactions:</strong> If your money is deducted from your bank account but the recharge/payment is not updated on the RentVeda app due to a technical error, the amount will automatically be refunded to your original payment method within 3 to 5 business days by the payment gateway.
-        </li>
-        <li>
-          <strong>Successful Transactions:</strong> Since our services are digital and instantly delivered, successful wallet recharges or convenience fees deducted for completed services are non-refundable.
-        </li>
-      </ul>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">2. Cancellation Policy</h2>
+        <p className="text-sm text-[#4b5563]">
+          Since RentVeda operates on prepaid subscription packs without mandatory auto-debit lock-in, users can stop using or choose not to renew their subscription at any time before the next billing period. Cancellation requests for recurring mandates (if enabled) can be made at least 24 hours prior to the renewal date by contacting our support team.
+        </p>
 
-      <h2>3. Cancellations</h2>
-      <p>
-        You can stop using RentVeda at any time. However, we do not offer prorated refunds for any unused balance in your wallet.
-      </p>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">3. Refund Eligibility &amp; Timeline</h2>
+        <ul className="list-disc pl-5 space-y-2 text-sm text-[#4b5563]">
+          <li>
+            <strong>Failed / Duplicate Transactions:</strong> If money is debited from your bank account or UPI app due to a technical or network error, or if a duplicate payment occurs, and your subscription is not activated on RentVeda, the full amount will be automatically refunded to your original payment method within <strong>5 to 7 business days</strong>.
+          </li>
+          <li>
+            <strong>Activated Subscriptions:</strong> As RentVeda is a digital software service delivered immediately upon payment confirmation, completed and activated subscription plans are generally non-refundable. However, genuine technical issues may be reviewed on a case-by-case basis within 48 hours of purchase.
+          </li>
+        </ul>
 
-      <h2>4. Contact for Payment Issues</h2>
-      <p>
-        For any payment-related disputes or help, please reach out to our support team within 48 hours of the transaction.<br />
-        <strong>Email:</strong> support@rentveda.com
-      </p>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">4. Contact for Payment &amp; Refund Support</h2>
+        <p className="text-sm text-[#4b5563]">
+          For any payment-related disputes, refund status inquiries, or cancellations, please reach out within 48 hours of the transaction:<br />
+          <strong>Business Name:</strong> RentVeda (Aman Rathod)<br />
+          <strong>Email:</strong> support@rentveda.com / techdiary562@gmail.com<br />
+          <strong>Phone:</strong> +91 9109124564<br />
+          <strong>Location:</strong> Madhya Pradesh, India
+        </p>
+      </div>
     </div>
   );
 };
