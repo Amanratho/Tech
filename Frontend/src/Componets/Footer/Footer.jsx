@@ -17,24 +17,42 @@ const Footer = () => {
           {t("tagline") || "Smart Digital Diary for Machinery Rental Businesses"}
         </p>
 
-        {/* 2. COMPLIANCE & NAVIGATION LINKS */}
-        <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 mb-6 text-xs font-semibold text-[#374151]">
-          <Link to="/about" className="hover:text-[var(--primary)] transition-colors">
+        {/* 2. COMPLIANCE & NAVIGATION BUTTONS */}
+        <div className="flex flex-wrap justify-center gap-2.5 mb-6 text-xs font-semibold">
+          <Link
+            to="/about"
+            className="px-3.5 py-1.5 rounded-xl bg-[#f9fafb] border border-[var(--border-color)] text-[#374151] hover:border-[var(--primary)] hover:text-[#111827] no-underline hover:no-underline transition-all"
+          >
             About Us
           </Link>
-          <Link to="/pricing" className="hover:text-[var(--primary)] transition-colors">
+          <Link
+            to="/pricing"
+            className="px-3.5 py-1.5 rounded-xl bg-[#fffdf0] border border-[#fbc02d]/60 text-[#795900] hover:bg-[#fef3c7] no-underline hover:no-underline transition-all"
+          >
             Pricing (INR)
           </Link>
-          <Link to="/contact" className="hover:text-[var(--primary)] transition-colors">
+          <Link
+            to="/contact"
+            className="px-3.5 py-1.5 rounded-xl bg-[#f9fafb] border border-[var(--border-color)] text-[#374151] hover:border-[var(--primary)] hover:text-[#111827] no-underline hover:no-underline transition-all"
+          >
             Contact Us
           </Link>
-          <Link to="/privacy-policy" className="hover:text-[var(--primary)] transition-colors">
+          <Link
+            to="/privacy-policy"
+            className="px-3.5 py-1.5 rounded-xl bg-[#f9fafb] border border-[var(--border-color)] text-[#374151] hover:border-[var(--primary)] hover:text-[#111827] no-underline hover:no-underline transition-all"
+          >
             Privacy Policy
           </Link>
-          <Link to="/terms-and-conditions" className="hover:text-[var(--primary)] transition-colors">
+          <Link
+            to="/terms-and-conditions"
+            className="px-3.5 py-1.5 rounded-xl bg-[#f9fafb] border border-[var(--border-color)] text-[#374151] hover:border-[var(--primary)] hover:text-[#111827] no-underline hover:no-underline transition-all"
+          >
             Terms &amp; Conditions
           </Link>
-          <Link to="/refund-policy" className="hover:text-[var(--primary)] transition-colors">
+          <Link
+            to="/refund-policy"
+            className="px-3.5 py-1.5 rounded-xl bg-[#f9fafb] border border-[var(--border-color)] text-[#374151] hover:border-[var(--primary)] hover:text-[#111827] no-underline hover:no-underline transition-all"
+          >
             Refund &amp; Cancellation
           </Link>
         </div>
