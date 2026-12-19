@@ -1,10 +1,15 @@
 package com.rentveda.app
 
+import android.content.ClipData
 import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -13,6 +18,7 @@ import java.io.FileOutputStream
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.rentveda.app/file_downloader"
+    private val WHATSAPP_CHANNEL = "com.rentveda.app/whatsapp_share"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -44,6 +50,104 @@ class MainActivity : FlutterActivity() {
             } else {
                 result.notImplemented()
             }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WHATSAPP_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "shareImageToWhatsApp") {
+                val filePath = call.argument<String>("filePath")
+                val text = call.argument<String>("text")
+
+                if (filePath.isNullOrBlank()) {
+                    result.error("INVALID_ARGS", "filePath is required", null)
+                    return@setMethodCallHandler
+                }
+
+                try {
+                    shareImageToWhatsApp(filePath, text)
+                    result.success(true)
+                } catch (e: WhatsAppNotInstalledException) {
+                    result.error("WHATSAPP_NOT_INSTALLED", e.message, null)
+                } catch (e: Exception) {
+                    result.error("WHATSAPP_SHARE_FAILED", e.message, null)
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
+    }
+
+    private class WhatsAppNotInstalledException : Exception("WhatsApp is not installed on this device")
+
+    private fun isPackageInstalled(pkgName: String): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(pkgName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(pkgName, 0)
+            }
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    private fun buildWhatsAppImageIntent(targetPackage: String, uri: Uri, text: String?): Intent {
+        grantUriPermission(targetPackage, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            setPackage(targetPackage)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            if (!text.isNullOrBlank()) {
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            clipData = ClipData.newUri(contentResolver, "Invoice", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    private fun shareImageToWhatsApp(filePath: String, text: String?) {
+        val sourceFile = File(filePath)
+        if (!sourceFile.exists()) {
+            throw Exception("Invoice image file not found")
+        }
+
+        val installedPackages = listOf("com.whatsapp", "com.whatsapp.w4b").filter { isPackageInstalled(it) }
+        if (installedPackages.isEmpty()) {
+            throw WhatsAppNotInstalledException()
+        }
+
+        val shareDir = File(cacheDir, "shared_invoices")
+        if (!shareDir.exists()) {
+            shareDir.mkdirs()
+        } else {
+            val cutoff = System.currentTimeMillis() - 60 * 60 * 1000L
+            shareDir.listFiles()?.forEach { file ->
+                if (file.lastModified() < cutoff) {
+                    file.delete()
+                }
+            }
+        }
+
+        val safeName = sourceFile.name.ifBlank { "invoice.png" }
+        val cachedFile = File(shareDir, safeName)
+        sourceFile.copyTo(cachedFile, overwrite = true)
+
+        val authority = "${applicationContext.packageName}.rentveda.fileprovider"
+        val uri = FileProvider.getUriForFile(this, authority, cachedFile)
+
+        if (installedPackages.size == 1) {
+            startActivity(buildWhatsAppImageIntent(installedPackages.first(), uri, text))
+        } else {
+            val primaryIntent = buildWhatsAppImageIntent(installedPackages.first(), uri, text)
+            val secondaryIntents = installedPackages.drop(1)
+                .map { buildWhatsAppImageIntent(it, uri, text) }
+                .toTypedArray()
+            val chooser = Intent.createChooser(primaryIntent, "WhatsApp").apply {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, secondaryIntents)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(chooser)
         }
     }
 
