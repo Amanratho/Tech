@@ -81,6 +81,25 @@ class InvoiceShareHelper {
     }
   }
 
+  /// Normalizes a customer phone number to digits-only format (`91XXXXXXXXXX`)
+  /// for WhatsApp direct `jid` targeting, or returns an empty string if invalid.
+  static String normalizeWhatsAppPhone(Map<String, dynamic> entryData) {
+    final raw = (entryData['mobileNumber'] ?? entryData['customerMobile'] ?? '')
+        .toString()
+        .trim();
+    var digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('0') && digits.length > 10) {
+      digits = digits.replaceFirst(RegExp(r'^0+'), '');
+    }
+    if (digits.length == 10) {
+      return '91$digits';
+    }
+    if (digits.length >= 11 && digits.length <= 15) {
+      return digits;
+    }
+    return '';
+  }
+
   /// Formats the localized WhatsApp caption for an invoice.
   static String buildWhatsAppMessage({
     required Map<String, dynamic> entryData,
@@ -207,11 +226,14 @@ class InvoiceShareHelper {
       userData: userData,
     );
 
+    final phone = normalizeWhatsAppPhone(entryData);
+
     try {
       if (Platform.isAndroid) {
         await _whatsAppChannel.invokeMethod('shareImageToWhatsApp', {
           'filePath': file.path,
           'text': message,
+          'phone': phone,
         });
         return;
       }

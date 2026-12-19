@@ -56,6 +56,7 @@ class MainActivity : FlutterActivity() {
             if (call.method == "shareImageToWhatsApp") {
                 val filePath = call.argument<String>("filePath")
                 val text = call.argument<String>("text")
+                val phone = call.argument<String>("phone")
 
                 if (filePath.isNullOrBlank()) {
                     result.error("INVALID_ARGS", "filePath is required", null)
@@ -63,7 +64,7 @@ class MainActivity : FlutterActivity() {
                 }
 
                 try {
-                    shareImageToWhatsApp(filePath, text)
+                    shareImageToWhatsApp(filePath, text, phone)
                     result.success(true)
                 } catch (e: WhatsAppNotInstalledException) {
                     result.error("WHATSAPP_NOT_INSTALLED", e.message, null)
@@ -92,7 +93,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun buildWhatsAppImageIntent(targetPackage: String, uri: Uri, text: String?): Intent {
+    private fun buildWhatsAppImageIntent(
+        targetPackage: String,
+        uri: Uri,
+        text: String?,
+        phone: String?,
+    ): Intent {
         grantUriPermission(targetPackage, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         return Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
@@ -101,12 +107,15 @@ class MainActivity : FlutterActivity() {
             if (!text.isNullOrBlank()) {
                 putExtra(Intent.EXTRA_TEXT, text)
             }
+            if (!phone.isNullOrBlank()) {
+                putExtra("jid", "$phone@s.whatsapp.net")
+            }
             clipData = ClipData.newUri(contentResolver, "Invoice", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
 
-    private fun shareImageToWhatsApp(filePath: String, text: String?) {
+    private fun shareImageToWhatsApp(filePath: String, text: String?, phone: String?) {
         val sourceFile = File(filePath)
         if (!sourceFile.exists()) {
             throw Exception("Invoice image file not found")
@@ -136,19 +145,17 @@ class MainActivity : FlutterActivity() {
         val authority = "${applicationContext.packageName}.rentveda.fileprovider"
         val uri = FileProvider.getUriForFile(this, authority, cachedFile)
 
-        if (installedPackages.size == 1) {
-            startActivity(buildWhatsAppImageIntent(installedPackages.first(), uri, text))
-        } else {
-            val primaryIntent = buildWhatsAppImageIntent(installedPackages.first(), uri, text)
-            val secondaryIntents = installedPackages.drop(1)
-                .map { buildWhatsAppImageIntent(it, uri, text) }
-                .toTypedArray()
-            val chooser = Intent.createChooser(primaryIntent, "WhatsApp").apply {
-                putExtra(Intent.EXTRA_INITIAL_INTENTS, secondaryIntents)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // Launch directly with target package so custom extras like `jid` are preserved.
+        var lastError: Exception? = null
+        for (pkg in installedPackages) {
+            try {
+                startActivity(buildWhatsAppImageIntent(pkg, uri, text, phone))
+                return
+            } catch (e: Exception) {
+                lastError = e
             }
-            startActivity(chooser)
         }
+        throw lastError ?: WhatsAppNotInstalledException()
     }
 
     private fun saveToPublicDownloads(fileName: String, mimeType: String, bytes: ByteArray): String {
