@@ -280,27 +280,51 @@ exports.deleteMultipleRentals = async (req, res) => {
   }
 };
 
-// Get Customer Details by Mobile Number — scoped to the requesting user
+// Get Customer Details by Mobile Number — strictly scoped to the requesting user
 exports.getCustomerByMobile = async (req, res) => {
   try {
-    const { mobileNumber } = req.params;
+    const rawMobile = (req.params.mobileNumber || "").toString().trim();
     // uid must be supplied as a query param: /customer/:mobile?uid=xxx
-    const { uid } = req.query;
+    const uid = (req.query.uid || "").toString().trim();
 
     if (!uid) {
       return res.status(400).json({ message: "uid query parameter is required" });
     }
 
-    // Scope the lookup to THIS user only — prevents cross-user data leaks
-    const customer = await Rental.findOne({ mobileNumber, uid }).sort({ createdAt: -1 });
+    const digits = rawMobile.replace(/\D/g, "");
+    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    const mobileCandidates = Array.from(
+      new Set([
+        rawMobile,
+        digits,
+        last10,
+        last10 ? `91${last10}` : "",
+        last10 ? `+91${last10}` : "",
+      ].filter(Boolean))
+    );
 
-    if (!customer) {
+    // Scope the lookup strictly to THIS user only — prevents cross-user data leaks
+    const entries = await Rental.find({
+      uid,
+      mobileNumber: { $in: mobileCandidates },
+    })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .select("customerName address createdAt")
+      .lean();
+
+    if (!entries || entries.length === 0) {
       return res.status(404).json({ message: "Customer not found" });
     }
 
+    const customerName =
+      entries.map((e) => (e.customerName || "").trim()).find(Boolean) || "";
+    const address =
+      entries.map((e) => (e.address || "").trim()).find(Boolean) || "";
+
     res.status(200).json({
-      customerName: customer.customerName,
-      address: customer.address,
+      customerName,
+      address,
     });
   } catch (error) {
     res.status(500).json({ message: "Error fetching customer details", error: error.message });

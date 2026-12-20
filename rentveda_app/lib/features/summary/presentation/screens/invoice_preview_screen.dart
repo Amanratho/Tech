@@ -1,19 +1,11 @@
-import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:whatsapp_share_plus/whatsapp_share_plus.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/utils/file_download_helper.dart';
 import '../../../profile/providers/profile_provider.dart';
 import '../../../invoice/presentation/widgets/formal_invoice_template.dart';
+import '../../../invoice/utils/invoice_share_helper.dart';
 
 class InvoicePreviewScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> bill;
@@ -40,146 +32,45 @@ class _InvoicePreviewScreenState extends ConsumerState<InvoicePreviewScreen> {
     });
   }
 
-  String _buildFileName() {
-    final customer = widget.bill['customerName']?.toString().trim();
-    final cleanCustomer = (customer != null && customer.isNotEmpty)
-        ? customer.replaceAll(RegExp(r'[\\/:*?"<>|]'), '').replaceAll(RegExp(r'\s+'), '_')
-        : 'Customer';
-
-    // Parse date (dd-MM-yyyy)
-    final dateRaw = widget.bill['createdAt'] ?? widget.bill['date'];
-    final date = dateRaw != null ? DateTime.tryParse(dateRaw.toString()) ?? DateTime.now() : DateTime.now();
-    final dateStr = DateFormat('dd-MM-yyyy').format(date);
-
-    final isEdited = widget.bill['isEdited'] == true ||
-        (widget.bill['editCount'] != null && (widget.bill['editCount'] as num) > 0) ||
-        (widget.bill['updatedAt'] != null &&
-            widget.bill['createdAt'] != null &&
-            ((DateTime.tryParse(widget.bill['updatedAt'].toString())
-                        ?.difference(DateTime.tryParse(widget.bill['createdAt'].toString()) ?? DateTime(0))
-                        .inSeconds
-                        .abs() ??
-                    0) >
-                60));
-    final editCount = (widget.bill['editCount'] as num?)?.toInt() ?? (isEdited ? 1 : 0);
-
-    String versionSuffix = '';
-    if (isEdited) {
-      versionSuffix = editCount > 1 ? '_Edited_v$editCount' : '_Edited';
-    }
-
-    return '${cleanCustomer}_$dateStr$versionSuffix.png';
-  }
-
-  Future<File?> _generateImageFile() async {
-    try {
-      RenderRepaintBoundary boundary = _globalKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      
-      if (byteData == null) return null;
-      
-      Uint8List pngBytes = byteData.buffer.asUint8List();
-
-      final directory = await getTemporaryDirectory();
-      final String fileName = _buildFileName();
-      File imgFile = File('${directory.path}/$fileName');
-      await imgFile.writeAsBytes(pngBytes);
-      return imgFile;
-    } catch (e) {
-      debugPrint("Error generating image: $e");
-      return null;
-    }
-  }
-
   Future<void> _handleDownload() async {
     if (_activeAction != null) return;
     setState(() => _activeAction = 'download');
-    final file = await _generateImageFile();
-
-    if (file != null && mounted) {
-      try {
-        final fileName = file.path.split(RegExp(r'[/\\]')).last;
-        final saved = await FileDownloadHelper.saveExistingFileToDownloads(
-          filePath: file.path,
-          fileName: fileName,
-          mimeType: 'image/png',
-        );
-
-        if (!saved) {
-          final downloadDir = await getApplicationDocumentsDirectory();
-          final finalPath = '${downloadDir.path}/$fileName';
-          await file.copy(finalPath);
-        }
-
-        Fluttertoast.showToast(
-          msg: tr('invoiceSavedSuccess'),
-          backgroundColor: AppColors.successDark,
-        );
-      } catch (e) {
-        Fluttertoast.showToast(msg: tr('invoiceSaveFailed'), backgroundColor: AppColors.danger);
-      }
-    } else if (mounted) {
-      Fluttertoast.showToast(msg: tr('invoiceGenerateFailed'), backgroundColor: AppColors.danger);
-    }
+    await InvoiceShareHelper.downloadInvoice(
+      boundaryKey: _globalKey,
+      entryData: widget.bill,
+    );
     if (mounted) setState(() => _activeAction = null);
   }
 
   Future<void> _handleShare() async {
     if (_activeAction != null) return;
     setState(() => _activeAction = 'share');
-    final file = await _generateImageFile();
-
-    if (file != null) {
-      // ignore: deprecated_member_use
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: tr('invoiceShareText', namedArgs: {'customer': widget.bill['customerName'] ?? 'Customer'}),
-      );
-    } else {
-      Fluttertoast.showToast(msg: tr('invoiceGenerateFailed'), backgroundColor: AppColors.danger);
-    }
+    final profileState = ref.read(profileProvider);
+    final machineName = widget.bill['machineName']?.toString() ?? 'Rental Service';
+    await InvoiceShareHelper.shareInvoiceGeneral(
+      boundaryKey: _globalKey,
+      entryData: widget.bill,
+      machineName: machineName,
+      userData: profileState.userData,
+      customText: tr(
+        'invoiceShareText',
+        namedArgs: {'customer': widget.bill['customerName'] ?? 'Customer'},
+      ),
+    );
     if (mounted) setState(() => _activeAction = null);
   }
 
   Future<void> _handleWhatsApp() async {
     if (_activeAction != null) return;
     setState(() => _activeAction = 'whatsapp');
-
-    try {
-      final file = await _generateImageFile();
-      if (file == null) throw Exception("Could not generate image file");
-
-      final profileState = ref.read(profileProvider);
-      final companyName = profileState.userData?['companyName'] ?? 'Our Company';
-      final customerName = widget.bill['customerName'] ?? 'Customer';
-      final pendingAmount = widget.bill['pendingAmount'] ?? 0;
-      final machineName = widget.bill['machineName']?.toString() ?? 'Rental Service';
-
-      final greeting = tr('whatsappInvoiceGreeting', namedArgs: {'customer': customerName});
-      final bodyText = tr('whatsappInvoiceBody', namedArgs: {
-        'companyName': companyName,
-        'machineName': machineName,
-        'jobWork': widget.bill['jobWork'] ?? 'N/A',
-        'pendingAmount': pendingAmount.toString()
-      });
-      final message = '$greeting$bodyText';
-
-      String phone = widget.bill['mobileNumber']?.toString() ?? '';
-      if (phone.startsWith('+')) {
-        phone = phone.substring(1);
-      } else if (phone.length == 10) {
-        phone = '91$phone';
-      }
-      await WhatsappSharePlus.shareImageToWhatsapp(
-        imagePath: file.path,
-        text: message,
-        phone: phone,
-      );
-    } catch (e) {
-      debugPrint('Failed to share via WhatsApp: $e');
-      Fluttertoast.showToast(msg: tr('whatsappShareFailed'), backgroundColor: AppColors.danger);
-    }
+    final profileState = ref.read(profileProvider);
+    final machineName = widget.bill['machineName']?.toString() ?? 'Rental Service';
+    await InvoiceShareHelper.shareInvoiceToWhatsApp(
+      boundaryKey: _globalKey,
+      entryData: widget.bill,
+      machineName: machineName,
+      userData: profileState.userData,
+    );
     if (mounted) setState(() => _activeAction = null);
   }
 
