@@ -2,39 +2,47 @@ import React from 'react';
 
 const PrivacyPolicy = () => {
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto', fontFamily: 'Arial, sans-serif', color: '#333', lineHeight: '1.6' }}>
-      <h1 style={{ borderBottom: '2px solid #2563eb', paddingBottom: '10px', color: '#2563eb' }}>Privacy Policy for RentVeda</h1>
-      <p><strong>Effective Date:</strong> May 21, 2026</p>
+    <div className="min-h-screen bg-[#f9f9f9] pt-20 pb-12 px-4">
+      <div className="max-w-3xl mx-auto bg-white rounded-3xl border border-[#e2e2e2] p-6 md:p-8 text-[#1f2937] leading-relaxed shadow-sm">
+        <h1 className="text-2xl font-extrabold border-b-2 border-[#f59e0b] pb-3 mb-4 text-[#1a1c1c]">
+          Privacy Policy for RentVeda
+        </h1>
+        <p className="text-xs text-[#6b7280] mb-6">
+          <strong>Effective Date:</strong> May 21, 2026 &bull; <strong>Operated By:</strong> Aman Rathod (Sole Proprietorship)
+        </p>
 
-      <h2>1. Introduction</h2>
-      <p>
-        Welcome to RentVeda. RentVeda (operated as a Sole Proprietorship by Aman Rathod) provides a digital platform for heavy machinery owners to track their daily rental operations, manage expenses, and accept online payments. We value your privacy and are committed to protecting your personal data.
-      </p>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">1. Introduction</h2>
+        <p className="text-sm text-[#4b5563]">
+          Welcome to RentVeda. RentVeda (operated as a Sole Proprietorship by Aman Rathod) provides a digital SaaS platform for agricultural and heavy machinery owners to track daily rental operations, generate bills/statements, and manage expenses. We value your privacy and are committed to protecting your personal data.
+        </p>
 
-      <h2>2. Information We Collect</h2>
-      <ul>
-        <li><strong>Personal Information:</strong> We collect your mobile number for OTP-based login and account verification.</li>
-        <li><strong>Business Information:</strong> We collect data related to your machinery, rental logs, expenses, and customer details that you input into the app to utilize our tracking features.</li>
-        <li><strong>Payment Information:</strong> For processing transactions, we use secure third-party payment gateways (like PhonePe). We do not store your UPI PIN, credit/debit card numbers, or bank passwords on our servers.</li>
-      </ul>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">2. Information We Collect</h2>
+        <ul className="list-disc pl-5 space-y-2 text-sm text-[#4b5563]">
+          <li><strong>Account Information:</strong> Your name, mobile number (for OTP authentication), and optional company name/email.</li>
+          <li><strong>Business &amp; Operational Data:</strong> Machinery details, work logs (time, GPS area, distance), rental bills, and expense records that you enter into the app.</li>
+          <li><strong>Payment Information:</strong> For subscription payments (e.g., ₹30/month, ₹85/3 months, ₹300/year), we use secure RBI-compliant payment gateways such as PhonePe Payment Gateway. We do <strong>not</strong> collect or store your UPI PIN, CVV, card numbers, or netbanking passwords on our servers.</li>
+        </ul>
 
-      <h2>3. How We Use Your Information</h2>
-      <ul>
-        <li>To provide, maintain, and improve the RentVeda platform.</li>
-        <li>To securely process your wallet recharges and platform convenience fees.</li>
-        <li>To send you SMS/notifications related to your account, OTPs, or payment confirmations.</li>
-      </ul>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">3. How We Use Your Information</h2>
+        <ul className="list-disc pl-5 space-y-2 text-sm text-[#4b5563]">
+          <li>To provide, maintain, and sync your RentVeda machinery and billing diary across devices.</li>
+          <li>To verify and activate your SaaS subscription plans and maintain transaction receipts.</li>
+          <li>To send OTPs, payment confirmations, and pending payment reminder notifications.</li>
+        </ul>
 
-      <h2>4. Data Sharing and Security</h2>
-      <p>
-        We do not sell or rent your personal data to third parties. Your data is only shared with trusted service providers (like payment gateways) strictly for processing transactions. We use industry-standard security measures to protect your data from unauthorized access.
-      </p>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">4. Data Sharing &amp; Security</h2>
+        <p className="text-sm text-[#4b5563]">
+          We do not sell or rent your personal or business data to third parties. Data is shared strictly with authorized infrastructure and payment gateway partners (such as PhonePe) solely to process your subscription transactions and deliver core app services.
+        </p>
 
-      <h2>5. Contact Us</h2>
-      <p>
-        If you have any questions about this Privacy Policy, please contact us at:<br />
-        <strong>Email:</strong> support@rentveda.com
-      </p>
+        <h2 className="text-base font-bold mt-5 mb-2 text-[#1a1c1c]">5. Contact Us</h2>
+        <p className="text-sm text-[#4b5563]">
+          If you have any questions about this Privacy Policy or wish to request data deletion, please contact us:<br />
+          <strong>Email:</strong> support@rentveda.com / techdiary562@gmail.com<br />
+          <strong>Phone:</strong> +91 9109124564<br />
+          <strong>Location:</strong> Madhya Pradesh, India
+        </p>
+      </div>
     </div>
   );
 };

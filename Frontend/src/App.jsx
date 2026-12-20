@@ -27,6 +27,8 @@ import RefundPolicy from './Componets/RefundPolicy/RefundPolicy';
 import TermsAndConditions from './Componets/TermsAndConditions/TermsAndConditions';
 import PendingPayments from "./Componets/PendingPayments/PendingPayments";
 import EODDashboard from "./Componets/EODDashboard/EODDashboard";
+import Pricing from "./Componets/Pricing/Pricing";
+import Footer from "./Componets/Footer/Footer";
 
 
 // ─── AppShell: lives INSIDE Router so it can use useNavigate/useLocation ───
@@ -84,7 +86,9 @@ function AppShell() {
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/refund-policy" element={<RefundPolicy />} />
           <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+          <Route path="/pricing" element={<Pricing />} />
         </Routes>
+        <Footer />
       </div>
     </>
   );

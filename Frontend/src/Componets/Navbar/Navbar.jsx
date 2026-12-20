@@ -12,7 +12,12 @@ import {
   FaCalculator,
   FaBell,
   FaChartBar,
-  FaTimes
+  FaTimes,
+  FaBars,
+  FaTags,
+  FaShieldAlt,
+  FaFileContract,
+  FaUndoAlt
 } from "react-icons/fa";
 import { useSelector, useDispatch } from "react-redux";
 
@@ -141,10 +146,27 @@ function NotificationDropdown({ uid }) {
 function Navbar() {
   const dispatch = useDispatch();
   const location = useLocation(); // To track current active path
+  const navigate = useNavigate();
   const isLoggedIn = useSelector((state) => state.auth.isLoggedIn);
   const uid = localStorage.getItem("uid");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
 
   const { i18n, t } = useTranslation();
+
+  useEffect(() => {
+    const handleOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+    if (menuOpen) document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     const savedLanguage = localStorage.getItem("selectedLanguage") || "en";
@@ -172,6 +194,15 @@ function Navbar() {
     { name: t("navStatement")     || "Statement",  path: "/statement",       icon: FaFileInvoice },
   ];
 
+  const policyLinks = [
+    { label: "Pricing Plans (₹30/Mo)", path: "/pricing", icon: FaTags },
+    { label: "About Us", path: "/about", icon: FaInfoCircle },
+    { label: "Contact Us", path: "/contact", icon: FaPhoneAlt },
+    { label: "Privacy Policy", path: "/privacy-policy", icon: FaShieldAlt },
+    { label: "Terms & Conditions", path: "/terms-and-conditions", icon: FaFileContract },
+    { label: "Refund & Cancellation", path: "/refund-policy", icon: FaUndoAlt },
+  ];
+
   return (
     <>
        
@@ -188,7 +219,7 @@ function Navbar() {
           </span>
         </NavLink>
  
-        <div className="hidden md:flex items-center gap-6">
+        <div className="hidden md:flex items-center gap-5">
           {navItems.map((item) => (
             <NavLink
               key={item.path}
@@ -201,9 +232,73 @@ function Navbar() {
               {item.name}
             </NavLink>
           ))}
+          <NavLink
+            to="/pricing"
+            className={({ isActive }) =>
+              `text-sm font-bold no-underline hover:no-underline transition-all ${isActive ? "text-[var(--primary)]" : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              }`
+            }
+          >
+            Pricing
+          </NavLink>
+          <NavLink
+            to="/about"
+            className={({ isActive }) =>
+              `text-sm font-bold no-underline hover:no-underline transition-all ${isActive ? "text-[var(--primary)]" : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              }`
+            }
+          >
+            About
+          </NavLink>
+          <NavLink
+            to="/contact"
+            className={({ isActive }) =>
+              `text-sm font-bold no-underline hover:no-underline transition-all ${isActive ? "text-[var(--primary)]" : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              }`
+            }
+          >
+            Contact
+          </NavLink>
         </div>
  
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          {/* Quick Policies & Plans Menu Button */}
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="flex items-center gap-1.5 bg-[var(--bg-input)] border border-[var(--border-color)] hover:border-[var(--primary)] px-3 py-1.5 rounded-full transition-all active:scale-95 text-xs font-bold text-[var(--text-main)]"
+              aria-label="Plans and Policies Menu"
+            >
+              <FaBars className="text-[var(--primary)]" size={12} />
+              <span className="hidden sm:inline">Plans &amp; Policies</span>
+            </button>
+
+            {menuOpen && (
+              <div
+                className="absolute right-0 top-12 w-60 bg-white border border-[var(--border-color)] rounded-2xl shadow-xl py-2 z-50"
+              >
+                <div className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-color)]">
+                  Plans &amp; Legal Info
+                </div>
+                {policyLinks.map((item) => (
+                  <button
+                    key={item.path}
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate(item.path);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-xs font-semibold text-[var(--text-main)] hover:bg-[#fffdf0] transition-colors"
+                  >
+                    <item.icon className="text-[var(--primary)] flex-shrink-0" size={13} />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Language Toggle Pill */}
           <button
             onClick={toggleLanguage}

@@ -15,6 +15,7 @@ const cors = require("cors");
 const userRoutes = require("./routes/userRoutes.js");
 const maintenanceRoutes = require("./routes/machineMaintenanceRoutes.js");
 const cronRoutes = require("./routes/cronRoutes.js");
+const adminRoutes = require("./routes/adminRoutes.js");
 // const { keepAlive } = require("./keepAlive.js");
 
 const app = express();
@@ -52,12 +53,15 @@ app.use("/api", rentalRoutes);
 app.use("/api", maintenanceRoutes);
 app.use("/api/otp", otpRoutes);
 app.use("/api/cron", cronRoutes);
+app.use("/api/admin", adminRoutes);
+
+const { startReminderCron } = require("./services/reminderCron");
 
 // Connect to MongoDB and start the server
 connectDB();
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
-  // Reminders are now triggered externally via GET /api/cron/send-reminders
+  startReminderCron();
   // keepAlive();
 });

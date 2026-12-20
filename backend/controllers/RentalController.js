@@ -1,6 +1,31 @@
 const Rental = require("../models/RentalModel");
 const Maintenance = require("../models/machineMaintenanceModel");
 
+const calculateRentalTotal = (price, quantity, rentType, customTotal, paidAmount, pendingAmount) => {
+  if (customTotal != null && !isNaN(Number(customTotal)) && Number(customTotal) > 0) {
+    return Math.round(Number(customTotal) * 100) / 100;
+  }
+  const paid = Number(paidAmount) || 0;
+  const pending = Number(pendingAmount) || 0;
+  if (paid + pending > 0) {
+    return Math.round((paid + pending) * 100) / 100;
+  }
+  const p = Number(price) || 0;
+  const q = Number(quantity) || 0;
+  if (rentType && rentType.toString().toLowerCase().includes("hour")) {
+    const qtyStr = quantity != null ? quantity.toString().trim() : "0";
+    if (qtyStr.includes(".")) {
+      const parts = qtyStr.split(".");
+      const hours = parseFloat(parts[0]) || 0;
+      const minPart = parts[1].padEnd(2, "0").substring(0, 2);
+      const mins = parseFloat(minPart) || 0;
+      const totalHours = hours + (mins / 60.0);
+      return Math.round(p * totalHours * 100) / 100;
+    }
+  }
+  return Math.round(p * q * 100) / 100;
+};
+
 
 exports.addRentalEntry = async (req, res) => {
   try {
@@ -21,7 +46,31 @@ exports.addRentalEntry = async (req, res) => {
       reminderStatus,
       customerMobile,
     } = req.body;
-    const totalAmount = price * quantity;
+    // Validate reminderDate: cannot be more than 1 year ahead
+    if (reminderDate) {
+      const remDate = new Date(reminderDate);
+      const maxAllowedDate = new Date();
+      maxAllowedDate.setFullYear(maxAllowedDate.getFullYear() + 1);
+      maxAllowedDate.setDate(maxAllowedDate.getDate() + 1); // 1 day grace for timezone diffs
+      if (remDate > maxAllowedDate) {
+        return res.status(400).json({
+          message: "Reminder date cannot be more than 1 year in the future",
+        });
+      }
+    }
+
+    const totalAmount = calculateRentalTotal(
+      price,
+      quantity,
+      rentType,
+      req.body.totalAmount,
+      paidAmount,
+      pendingAmount
+    );
+    const numPending = Number(pendingAmount) || 0;
+    const cleanPending = numPending < 1.0 ? 0 : numPending;
+    const cleanPaid = Number(paidAmount) || 0;
+
     const newRental = new Rental({
       customerName,
       mobileNumber,
@@ -30,14 +79,14 @@ exports.addRentalEntry = async (req, res) => {
       price,
       quantity,
       totalAmount,
-      paidAmount,
-      pendingAmount,
+      paidAmount: cleanPaid,
+      pendingAmount: cleanPending,
       uid,
       machineId,
       rentType,
       jobWork,
       reminderDate,
-      reminderStatus,
+      reminderStatus: cleanPending <= 0 ? "PAID" : (reminderStatus || "PENDING"),
       customerMobile,
     });
     await newRental.save();
@@ -78,11 +127,25 @@ exports.getRentalsByMachineId = async (req, res) => {
 
 exports.updatePayment = async (req, res) => {
   try {
-    const { _id, paidAmount, pendingAmount } = req.body;
+    const { _id, id, reminderId, paidAmount, pendingAmount } = req.body;
+    const targetId = _id || id || reminderId;
+
+    if (!targetId) {
+      return res.status(400).json({ message: "Rental ID is required" });
+    }
+
+    const numPending = Number(pendingAmount) || 0;
+    const cleanPending = numPending < 1.0 ? 0 : numPending;
+    const cleanPaid = Number(paidAmount) || 0;
+
+    const updateFields = { paidAmount: cleanPaid, pendingAmount: cleanPending };
+    if (cleanPending <= 0) {
+      updateFields.reminderStatus = "PAID";
+    }
 
     const updatedRental = await Rental.findByIdAndUpdate(
-      _id,
-      { paidAmount, pendingAmount },
+      targetId,
+      updateFields,
       { new: true }
     );
 
@@ -110,6 +173,7 @@ exports.editRental = async (req, res) => {
       quantity,
       paidAmount,
       pendingAmount,
+      rentType,
       jobWork,
       reminderDate,
       reminderStatus,
@@ -120,7 +184,31 @@ exports.editRental = async (req, res) => {
       return res.status(400).json({ message: "Rental ID is required" });
     }
 
-    const totalAmount = price * quantity;
+    // Validate reminderDate: cannot be more than 1 year ahead
+    if (reminderDate) {
+      const remDate = new Date(reminderDate);
+      const maxAllowedDate = new Date();
+      maxAllowedDate.setFullYear(maxAllowedDate.getFullYear() + 1);
+      maxAllowedDate.setDate(maxAllowedDate.getDate() + 1); // 1 day grace for timezone diffs
+      if (remDate > maxAllowedDate) {
+        return res.status(400).json({
+          message: "Reminder date cannot be more than 1 year in the future",
+        });
+      }
+    }
+
+    const numPending = Number(pendingAmount) || 0;
+    const cleanPending = numPending < 1.0 ? 0 : numPending;
+    const cleanPaid = Number(paidAmount) || 0;
+
+    const totalAmount = calculateRentalTotal(
+      price,
+      quantity,
+      rentType,
+      req.body.totalAmount,
+      cleanPaid,
+      cleanPending
+    );
 
     const updatedRental = await Rental.findByIdAndUpdate(
       _id,
@@ -132,12 +220,16 @@ exports.editRental = async (req, res) => {
         price,
         quantity,
         totalAmount,
-        paidAmount,
-        pendingAmount,
+        paidAmount: cleanPaid,
+        pendingAmount: cleanPending,
+        ...(rentType ? { rentType } : {}),
         jobWork,
         reminderDate,
-        reminderStatus,
+        reminderStatus: cleanPending <= 0 ? "PAID" : (reminderStatus || "PENDING"),
         customerMobile,
+        isEdited: true,
+        $inc: { editCount: 1 },
+        updatedAt: new Date(),
       },
       { new: true }
     );
@@ -188,27 +280,51 @@ exports.deleteMultipleRentals = async (req, res) => {
   }
 };
 
-// Get Customer Details by Mobile Number — scoped to the requesting user
+// Get Customer Details by Mobile Number — strictly scoped to the requesting user
 exports.getCustomerByMobile = async (req, res) => {
   try {
-    const { mobileNumber } = req.params;
+    const rawMobile = (req.params.mobileNumber || "").toString().trim();
     // uid must be supplied as a query param: /customer/:mobile?uid=xxx
-    const { uid } = req.query;
+    const uid = (req.query.uid || "").toString().trim();
 
     if (!uid) {
       return res.status(400).json({ message: "uid query parameter is required" });
     }
 
-    // Scope the lookup to THIS user only — prevents cross-user data leaks
-    const customer = await Rental.findOne({ mobileNumber, uid }).sort({ createdAt: -1 });
+    const digits = rawMobile.replace(/\D/g, "");
+    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    const mobileCandidates = Array.from(
+      new Set([
+        rawMobile,
+        digits,
+        last10,
+        last10 ? `91${last10}` : "",
+        last10 ? `+91${last10}` : "",
+      ].filter(Boolean))
+    );
 
-    if (!customer) {
+    // Scope the lookup strictly to THIS user only — prevents cross-user data leaks
+    const entries = await Rental.find({
+      uid,
+      mobileNumber: { $in: mobileCandidates },
+    })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .select("customerName address createdAt")
+      .lean();
+
+    if (!entries || entries.length === 0) {
       return res.status(404).json({ message: "Customer not found" });
     }
 
+    const customerName =
+      entries.map((e) => (e.customerName || "").trim()).find(Boolean) || "";
+    const address =
+      entries.map((e) => (e.address || "").trim()).find(Boolean) || "";
+
     res.status(200).json({
-      customerName: customer.customerName,
-      address: customer.address,
+      customerName,
+      address,
     });
   } catch (error) {
     res.status(500).json({ message: "Error fetching customer details", error: error.message });
@@ -226,7 +342,7 @@ exports.getPendingReminders = async (req, res) => {
     const reminders = await Rental.find({
       uid,
       reminderStatus: "PENDING",
-      pendingAmount: { $gt: 0 },
+      pendingAmount: { $gte: 1 },
       reminderDate: { $ne: null }
     }).sort({ reminderDate: 1 });
 
@@ -246,7 +362,20 @@ exports.updateReminderDetails = async (req, res) => {
     }
 
     const updateFields = {};
-    if (reminderDate !== undefined) updateFields.reminderDate = reminderDate;
+    if (reminderDate !== undefined) {
+      if (reminderDate) {
+        const remDate = new Date(reminderDate);
+        const maxAllowedDate = new Date();
+        maxAllowedDate.setFullYear(maxAllowedDate.getFullYear() + 1);
+        maxAllowedDate.setDate(maxAllowedDate.getDate() + 1);
+        if (remDate > maxAllowedDate) {
+          return res.status(400).json({
+            message: "Reminder date cannot be more than 1 year in the future",
+          });
+        }
+      }
+      updateFields.reminderDate = reminderDate;
+    }
     if (pendingAmount !== undefined) updateFields.pendingAmount = pendingAmount;
 
     const updatedRental = await Rental.findByIdAndUpdate(
@@ -269,21 +398,22 @@ exports.updateReminderDetails = async (req, res) => {
 // Delete a reminder (CANCEL) or mark it as PAID
 exports.deleteOrCompleteReminder = async (req, res) => {
   try {
-    const { _id, action } = req.body;
-    if (!_id) {
+    const { _id, id, action } = req.body;
+    const targetId = _id || id;
+    if (!targetId) {
       return res.status(400).json({ message: "Rental ID is required" });
     }
 
     let updatedRental;
-    if (action === "PAID") {
-      const rental = await Rental.findById(_id);
+    if (action === "PAID" || action === "COMPLETE") {
+      const rental = await Rental.findById(targetId);
       if (!rental) {
         return res.status(404).json({ message: "Rental entry not found" });
       }
 
       const paidAmt = Number(rental.paidAmount) + Number(rental.pendingAmount);
       updatedRental = await Rental.findByIdAndUpdate(
-        _id,
+        targetId,
         {
           reminderStatus: "PAID",
           paidAmount: paidAmt,
@@ -293,7 +423,7 @@ exports.deleteOrCompleteReminder = async (req, res) => {
       );
     } else if (action === "DELETE" || action === "CANCEL") {
       updatedRental = await Rental.findByIdAndUpdate(
-        _id,
+        targetId,
         {
           reminderStatus: "CANCELLED",
           reminderDate: null
