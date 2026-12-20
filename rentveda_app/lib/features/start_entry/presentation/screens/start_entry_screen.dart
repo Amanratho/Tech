@@ -352,6 +352,7 @@ class _StartEntryScreenState extends ConsumerState<StartEntryScreen> {
       if (contact != null && contact.id != null) {
         final fullContact = await FlutterContacts.get(contact.id!, properties: ContactProperties.allProperties);
         if (fullContact != null) {
+          bool foundInDb = false;
           if (fullContact.phones.isNotEmpty) {
             String phone = fullContact.phones.first.number;
             phone = phone.replaceAll(RegExp(r'\D'), '');
@@ -359,9 +360,11 @@ class _StartEntryScreenState extends ConsumerState<StartEntryScreen> {
               phone = phone.substring(phone.length - 10);
             }
             _mobileController.text = phone;
-            _handleMobileChange(phone);
+            foundInDb = await _handleMobileChange(phone);
           }
-          if (fullContact.displayName != null && fullContact.displayName!.isNotEmpty) {
+          if (!foundInDb &&
+              fullContact.displayName != null &&
+              fullContact.displayName!.isNotEmpty) {
             _nameController.text = fullContact.displayName!;
           }
         }
@@ -377,21 +380,32 @@ class _StartEntryScreenState extends ConsumerState<StartEntryScreen> {
     }
   }
 
-  Future<void> _handleMobileChange(String value) async {
+  Future<bool> _handleMobileChange(String value) async {
     setState(() => _isCustomerFound = false);
-    
-    if (value.length == 10) {
-      final customer = await ref.read(startEntryProvider.notifier).fetchCustomerByMobile(value);
-      if (!mounted) return;
+
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    final lookupMobile = digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+
+    if (lookupMobile.length == 10) {
+      final customer = await ref.read(startEntryProvider.notifier).fetchCustomerByMobile(lookupMobile);
+      if (!mounted) return false;
       if (customer != null) {
+        final fetchedName = customer['customerName']?.toString().trim() ?? '';
+        final fetchedAddress = customer['address']?.toString().trim() ?? '';
         setState(() {
           _isCustomerFound = true;
-          _nameController.text = customer['customerName'] ?? '';
-          _addressController.text = customer['address'] ?? '';
+          if (fetchedName.isNotEmpty) {
+            _nameController.text = fetchedName;
+          }
+          if (fetchedAddress.isNotEmpty) {
+            _addressController.text = fetchedAddress;
+          }
         });
         Fluttertoast.showToast(msg: tr('existingCustomerFound'), backgroundColor: AppColors.successDark);
+        return true;
       }
     }
+    return false;
   }
 
   Future<void> _selectReminderDate() async {
