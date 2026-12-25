@@ -106,13 +106,12 @@ const Calculator = () => {
         </div>
         <div className="w-full overflow-x-auto no-scrollbar text-right">
           <span
-            className={`text-[#1a1c1c] font-extrabold tracking-tight ${
-              display.length > 12
-                ? "text-2xl"
-                : display.length > 8
+            className={`text-[#1a1c1c] font-extrabold tracking-tight ${display.length > 12
+              ? "text-2xl"
+              : display.length > 8
                 ? "text-3xl"
                 : "text-4xl"
-            }`}
+              }`}
             style={{ WebkitUserSelect: "none" }}
           >
             {display}
